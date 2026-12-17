@@ -8,6 +8,7 @@ import { SOUL_MAX_BYTES, utf8Bytes, type Library } from "../shared/bot";
 import { mcpServerTested, mcpTarget } from "../shared/library";
 import { projectTemplateRpc, projectToggleRpc, type ProjectTemplate } from "../shared/project-bots";
 import { useBotHost, useProviders, type LocalHost } from "./data";
+import { ConnectionSettings } from "./enhance/ConnectionSettings";
 import { useStrings } from "./i18n";
 import { projectStrings } from "./i18n/projects";
 import { CONTENT_MAX_WIDTH, errorText, nativeTokens, useHover } from "./native";
@@ -393,6 +394,8 @@ export function ProjectBotsManager({
           </SheetActions>
         </SettingsSection>
       ) : null}
+
+      <ConnectionSettings colors={colors} compact={compact} />
 
       <SettingsSection title={t("projects.title")} info={t("projects.info")}>
         {projects.length > 5 ? (

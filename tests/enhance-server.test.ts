@@ -4,7 +4,8 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { enhanceArgs, registerEnhance } from "../server/enhance";
+import { registerEnhance } from "../server/enhance";
+import { enhanceArgs } from "../server/enhance/cli";
 import { librarySkillPath, sha256 } from "../server/library";
 import type { PaseoApi } from "../server/paseo";
 import { ProjectBots } from "../server/project-bots";
@@ -30,6 +31,11 @@ afterEach(async () => {
 async function fixture() {
   home = await mkdtemp(join(tmpdir(), "enhance-"));
   vi.stubEnv("PASEO_HOME", home);
+  vi.stubEnv("CODEX_HOME", home);
+  vi.stubEnv("CLAUDE_CONFIG_DIR", home);
+  for (const key of ["OPENAI_BASE_URL", "OPENAI_API_KEY", "CODEX_API_KEY", "ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN",
+    "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_MODEL", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX",
+    "CLAUDE_CODE_USE_FOUNDRY"]) vi.stubEnv(key, undefined);
   const cwd = join(home, "checkout");
   await mkdir(cwd);
   const project = { projectId: "p", projectRootPath: cwd, projectKey: "key", projectKind: "git" };
@@ -106,7 +112,7 @@ describe("enhancement contracts", () => {
 describe("isolated optimization", () => {
   it("runs explicit unbound quick via stdin only, without private context or any project lookups", async () => {
     const f = await fixture();
-    vi.stubEnv("CODEX_HOME", home);
+    await writeFile(join(home, "config.toml"), 'model = "configured-model"');
     vi.stubEnv("ANTHROPIC_AUTH_TOKEN", "other-provider");
     vi.stubEnv("CODEX_THREAD_ID", "other-chat");
     vi.stubEnv("PASEO_PASSWORD", "daemon-secret");
@@ -116,7 +122,7 @@ describe("isolated optimization", () => {
     const [file, args, options] = vi.mocked(execFile).mock.calls[0]!;
     expect(file).toBe("codex");
     expect(args).toEqual(expect.arrayContaining(["--ephemeral", "--ignore-user-config", "--ignore-rules", "--strict-config",
-      "read-only", "shell_tool", "gpt-default", 'web_search="disabled"', 'approval_policy="never"', "project_doc_max_bytes=0", "-"]));
+      "read-only", "shell_tool", "configured-model", 'web_search="disabled"', 'approval_policy="never"', "project_doc_max_bytes=0", "-"]));
     expect(JSON.stringify(args)).not.toContain(quick.prompt);
     expect(options).toMatchObject({ cwd: tmpdir(), killSignal: "SIGKILL", env: { CODEX_HOME: home } });
     for (const key of ["ANTHROPIC_AUTH_TOKEN", "CODEX_THREAD_ID", "PASEO_PASSWORD", "PASEO_HOME"]) {
@@ -257,19 +263,21 @@ describe("isolated optimization", () => {
     });
     await expect(f.run(quick)).rejects.toThrow(/codex login/);
     f.provider.provider = f.template.provider = "claude";
+    f.output("Not logged in · Please run /login");
+    await expect(f.run(quick)).rejects.toThrow(/claude auth login/);
     vi.stubEnv("ANTHROPIC_BASE_URL", "https://provider.invalid");
     vi.stubEnv("ANTHROPIC_AUTH_TOKEN", "test-token");
     vi.stubEnv("OPENAI_API_KEY", "other-provider");
-    f.output("Not logged in · Please run /login");
-    await expect(f.run(quick)).rejects.toThrow(/claude auth login/);
-    const options = vi.mocked(execFile).mock.calls[1][2];
+    Object.assign(f.provider, { status: "error", error: "Authentication required" });
+    await expect(f.run(quick)).rejects.toThrow(/third-party authentication/);
+    const options = vi.mocked(execFile).mock.calls[2][2];
     expect(options).toMatchObject({ env: { ANTHROPIC_BASE_URL: "https://provider.invalid", ANTHROPIC_AUTH_TOKEN: "test-token" } });
     expect(options).not.toHaveProperty("env.OPENAI_API_KEY");
-    Object.assign(f.provider, { status: "error", error: "Authentication required" });
-    await expect(f.run(quick)).rejects.toThrow(/claude auth login/);
+    f.output(JSON.stringify(ready));
+    await expect(f.run(quick)).resolves.toEqual(ready);
     Object.assign(f.provider, { status: "ready", source: "custom" });
     await expect(f.run(quick)).rejects.toThrow(/Custom providers/);
-    expect(execFile).toHaveBeenCalledTimes(2);
+    expect(execFile).toHaveBeenCalledTimes(4);
   });
 
   it("never retries unsupported CLI options with weaker isolation", async () => {
@@ -309,8 +317,9 @@ describe("isolated optimization", () => {
     f.output(null);
     const second = randomUUID();
     const pending = f.run(quick);
+    await vi.waitFor(() => expect(execFile).toHaveBeenCalledTimes(1));
     const other = f.run({ ...quick, requestId: second });
-    await vi.advanceTimersByTimeAsync(0);
+    await vi.waitFor(() => expect(execFile).toHaveBeenCalledTimes(2));
     const signals = vi.mocked(execFile).mock.calls.map((call) => (call[2] as { signal: AbortSignal }).signal);
     await expect(f.run(quick)).rejects.toThrow(/already/);
     expect(f.cancel(quick.requestId)).toEqual({ ok: true });
@@ -322,7 +331,7 @@ describe("isolated optimization", () => {
     await check;
     expect(signals[1].aborted).toBe(true);
     const next = f.run(quick);
-    await vi.advanceTimersByTimeAsync(0);
+    await vi.waitFor(() => expect(execFile).toHaveBeenCalledTimes(3));
     const starting = f.run({ ...quick, requestId: randomUUID() });
     f.stop();
     await expect(next).rejects.toThrow(/stopped/);

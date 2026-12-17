@@ -86,9 +86,9 @@ async function allWorkspaces(api: PaseoApi) {
   return entries;
 }
 
-async function templateFor(values: BotSettingsValues, api: PaseoApi): Promise<ProjectTemplate> {
+export async function templateFor(values: BotSettingsValues, api?: PaseoApi): Promise<ProjectTemplate> {
   if (values.projectTemplate) return values.projectTemplate;
-  const available = (await api.providers.snapshot().catch(() => null))?.entries.filter((entry) => entry.enabled && entry.status === "ready") ?? [];
+  const available = (await api?.providers.snapshot().catch(() => null))?.entries.filter((entry) => entry.enabled && entry.status === "ready") ?? [];
   const provider = values.defaults?.provider || available.find((entry) => entry.provider === "codex")?.provider || available[0]?.provider || "codex";
   return { provider, soul: PROJECT_SOUL, model: null, thinkingOptionId: null, skillIds: [], mcpServerIds: [] };
 }
@@ -115,11 +115,11 @@ function accessFor(values: BotSettingsValues, scope: Scope) {
 }
 
 /** A composer can precede the first Project Bot chat. Verify the same scope as open(), without saving a bot. */
-export async function enhanceSource(api: PaseoApi, values: BotSettingsValues, input: EnhanceInput) {
+export async function enhanceSource(api: PaseoApi, values: BotSettingsValues, input: EnhanceInput, follow = true) {
   const { agentId, workspaceId, projectId } = input;
   if (!agentId && !workspaceId && !projectId) {
     if (input.mode !== "quick") throw new Error("Cannot verify the project. Choose Quick explicitly for text only.");
-    const template = await templateFor(values, api);
+    const template = await templateFor(values, follow ? api : undefined);
     return { template: { ...template, soul: PROJECT_SOUL, skillIds: [] }, path: null };
   }
   const source = agentId ? await api.agents.ref(agentId).refresh() : null;
@@ -148,7 +148,7 @@ export async function enhanceSource(api: PaseoApi, values: BotSettingsValues, in
       ? label !== bot?.id || agent?.metadata?.[TEAM_MANAGER_ENABLED] !== false
       : !isBotWorkspace(current, owner))) throw unavailable();
   }
-  return { template: await templateFor(values, api), path };
+  return { template: await templateFor(values, follow ? api : undefined), path };
 }
 
 /** Recheck the authoritative settings and live host on the daemon, including agent resumes. */

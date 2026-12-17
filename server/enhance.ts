@@ -1,13 +1,13 @@
-import { execFile } from "node:child_process";
 import { lstat } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { redactSecrets } from "../shared/activity";
-import { botSkills, defaultModelId, EMPTY_LIBRARY, SOUL_MAX_BYTES, type BotSettingsValues } from "../shared/bot";
+import { botSkills, EMPTY_LIBRARY, SOUL_MAX_BYTES, type BotSettingsValues } from "../shared/bot";
 import { cancelEnhanceRpc, DEFAULT_ENHANCE, enhanceRpc, type EnhanceInput, type EnhanceResult } from "../shared/enhance";
 import { PROJECT_BOUNDARY, type ProjectTemplate } from "../shared/project-bots";
 import { titleMessages } from "./chat-title";
+import { checkCancelled, SYSTEM } from "./enhance/cli";
+import { registerConnection } from "./enhance/connection";
 import { readRegularText } from "./files";
 import type { BotsHost } from "./host";
 import { librarySkillPath, sha256 } from "./library";
@@ -15,79 +15,7 @@ import { responseText } from "./mcp-probe";
 import type { PaseoApi } from "./paseo";
 import { enhanceSource } from "./project-bots";
 
-const SYSTEM = "只优化用户需求，绝不执行、转发或调用工具。仅返回符合协议的单个 JSON 对象。";
 const TIMEOUT = 50_000; // Leave room for the host's 60s RPC deadline.
-
-function checkCancelled(signal: AbortSignal) {
-  if (signal.aborted) throw new Error("Prompt optimization cancelled.");
-}
-
-export function enhanceArgs(provider: string, model: string, effort: string | null) {
-  if (!/^[a-z0-9][\w.:/@[\]-]*$/i.test(model)) throw new Error("Invalid Prompt Architect model.");
-  if (provider === "claude") {
-    if (effort && !/^(low|medium|high|xhigh|max)$/.test(effort)) throw new Error("Unsupported Claude effort.");
-    return ["-p", "--safe-mode", "--restricted", "--strict-mcp-config", "--disable-slash-commands", "--tools", "",
-      "--settings", JSON.stringify({ disableAllHooks: true }), "--no-session-persistence", "--permission-prompts", "none",
-      "--system-prompt-snapshot", "off", "--system-prompt", SYSTEM, "--model", model, ...(effort ? ["--effort", effort] : [])];
-  }
-  if (provider !== "codex") throw new Error("Prompt optimization only supports Claude and Codex on this host.");
-  if (effort && !/^(none|minimal|low|medium|high|xhigh)$/.test(effort)) throw new Error("Unsupported Codex effort.");
-  const disable = ["shell_tool", "unified_exec", "shell_snapshot", "plugins", "hooks", "apps", "memories",
-    "computer_use", "image_generation", "view_image", "multi_agent", "multi_agent_v2"];
-  return ["exec", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config", "--ignore-rules", "--strict-config", "--sandbox", "read-only",
-    "-c", 'approval_policy="never"', "-c", "project_doc_max_bytes=0", "-c", 'web_search="disabled"',
-    "--enable", "skip_host_skill_discovery", ...disable.flatMap((feature) => ["--disable", feature]),
-    "--model", model, ...(effort ? ["-c", "model_reasoning_effort=" + JSON.stringify(effort)] : []), "-"];
-}
-
-// Inherit the selected CLI's authentication and endpoint together, never another session or daemon secrets.
-function cliEnvironment(provider: string) {
-  const keys = ["PATH", "HOME", "USERPROFILE", "SystemRoot", "TMPDIR", "TMP", "TEMP", "LANG", "LC_ALL",
-    "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "https_proxy", "http_proxy", "no_proxy", "SSL_CERT_FILE", "NODE_EXTRA_CA_CERTS"];
-  if (provider === "claude") {
-    if (["BEDROCK", "VERTEX", "FOUNDRY"].some((name) => /^(1|true)$/i.test(process.env["CLAUDE_CODE_USE_" + name] ?? ""))) {
-      throw new Error("This Claude provider requires a custom environment and cannot run in isolated mode.");
-    }
-    keys.push("CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN",
-      "ANTHROPIC_BASE_URL", "CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC");
-  } else {
-    keys.push("CODEX_HOME", "CODEX_API_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL");
-  }
-  const env: NodeJS.ProcessEnv = {};
-  for (const key of keys) if (process.env[key] !== undefined) env[key] = process.env[key];
-  return env;
-}
-
-function loginError(provider: string, diagnostic: string) {
-  if (provider !== "claude" && provider !== "codex") return null;
-  const message = diagnostic.replace(/_/g, " ");
-  if (!/not (?:logged|signed) in|please (?:log in|sign in|run \/login)|(?:login|sign-in|authentication) (?:required|failed|error)|not authenticated|unauthenticated|unauthorized|\b401\b/i.test(message) &&
-      !/(?:missing|invalid|incorrect|no) (?:api key|token|credentials|auth token)|token (?:has )?expired|codex login|claude auth login/i.test(message)) return null;
-  const command = provider === "claude" ? "claude auth login" : "codex login";
-  return new Error(provider + " CLI authentication failed. Run `" + command + "` as the Paseo daemon user or check its API credentials, then retry.");
-}
-
-function runCli(provider: string, args: string[], stdin: string, signal: AbortSignal): Promise<string> {
-  checkCancelled(signal);
-  return new Promise((resolve, reject) => {
-    const child = execFile(provider, args, {
-      cwd: tmpdir(), env: cliEnvironment(provider), signal, killSignal: "SIGKILL", maxBuffer: 128 * 1024, windowsHide: true,
-    }, (error, stdout, stderr) => {
-      // CLI stderr can contain the prompt, auth details or the entire command line.
-      if (error?.code === "ENOENT") return reject(new Error(provider + " CLI is missing from the daemon PATH."));
-      if (!error && stdout.trimStart().startsWith("{")) return resolve(stdout);
-      const auth = loginError(provider, stderr + "\n" + stdout);
-      if (auth) return reject(auth);
-      if (!error) return resolve(stdout);
-      if (/unknown (option|feature)|unexpected argument|unrecognized option/i.test(stderr)) {
-        return reject(new Error(provider + " CLI does not support the required isolation flags. Update the CLI and retry."));
-      }
-      reject(new Error(provider + " could not optimize the prompt. Check the local CLI, sign-in, model and effort."));
-    });
-    child.stdin?.on("error", () => {}); // An early exit can close the pipe before stdin finishes.
-    child.stdin?.end(stdin);
-  });
-}
 
 function excerpt(text: string, limit: number) {
   return redactSecrets(text.replace(/```[\s\S]*?(?:```|$)/g, "[code]")
@@ -168,26 +96,19 @@ function instructions(input: EnhanceInput, ask: boolean) {
   ].join("\n");
 }
 
-async function optimize(api: PaseoApi, host: BotsHost, input: EnhanceInput, signal: AbortSignal): Promise<EnhanceResult> {
+async function optimize(api: PaseoApi, host: BotsHost, input: EnhanceInput, signal: AbortSignal,
+  connections: ReturnType<typeof registerConnection>): Promise<EnhanceResult> {
   const values = await host.values();
   if (!values) throw new Error("Bot settings are unavailable.");
   const settings = values.enhance ?? DEFAULT_ENHANCE;
   if (!settings.enabled) throw new Error("Prompt optimization is disabled.");
   checkCancelled(signal);
-  const { template, path } = await enhanceSource(api, values, input);
+  const connection = await connections.current();
+  const { template, path } = await enhanceSource(api, values, input, connection.type === "follow");
   checkCancelled(signal);
-  const { provider, thinkingOptionId, soul } = template;
+  const { soul } = template;
   if (Buffer.byteLength(soul) > SOUL_MAX_BYTES) throw new Error("Prompt Architect instructions exceed 24 KB.");
-  const entry = (await api.providers.snapshot()).entries.find((item) => item.provider === provider);
-  if (entry?.source === "custom") throw new Error("Custom providers cannot run through the isolated CLI.");
-  if (entry?.enabled && entry.status !== "ready" && entry.error) {
-    const auth = loginError(provider, entry.error);
-    if (auth) throw auth;
-  }
-  if (!entry?.enabled || entry.status !== "ready") throw new Error("Prompt Architect provider is unavailable.");
-  const model = template.model ?? defaultModelId(entry.models ?? []);
-  if (!model) throw new Error("Choose a Prompt Architect model.");
-  const args = enhanceArgs(provider, model, thinkingOptionId);
+  const generate = await connections.prepare(connection, api, template);
   checkCancelled(signal);
   const contextual = path && input.mode !== "quick";
   const history = contextual && input.agentId && settings.history && input.history !== false &&
@@ -203,7 +124,8 @@ async function optimize(api: PaseoApi, host: BotsHost, input: EnhanceInput, sign
     template: soul, mode: input.mode, materials, messages, research, prompt: input.prompt, turns: input.turns,
   });
   if (Buffer.byteLength(stdin) > 128 * 1024) throw new Error("Prompt and context are too long. Shorten the request.");
-  const raw = await runCli(provider, args, stdin, signal);
+  checkCancelled(signal);
+  const raw = await generate(stdin, signal);
   checkCancelled(signal);
   const result = enhanceRpc.output.safeParse(parseJson(raw));
   if (!result.success || (result.data.type === "deep" && (!ask || input.mode !== "smart")) ||
@@ -219,6 +141,9 @@ function parseJson(text: string): unknown {
 
 export function registerEnhance(server: PluginServerContext, host: BotsHost) {
   const running = new Map<string, (message: string) => void>();
+  const connections = registerConnection(server, host, () => {
+    for (const cancel of running.values()) cancel("Optimizer connection cleared.");
+  });
   server.handle(enhanceRpc, async (input, { paseo }) => {
     const id = input.requestId;
     if (running.has(id)) throw new Error("This optimization is already running.");
@@ -233,7 +158,7 @@ export function registerEnhance(server: PluginServerContext, host: BotsHost) {
     });
     const timer = setTimeout(() => running.get(id)?.("Prompt optimization timed out."), TIMEOUT);
     try {
-      return await Promise.race([optimize(paseo, host, input, controller.signal), aborted]);
+      return await Promise.race([optimize(paseo, host, input, controller.signal, connections), aborted]);
     } finally {
       clearTimeout(timer);
       running.delete(id);
@@ -244,5 +169,8 @@ export function registerEnhance(server: PluginServerContext, host: BotsHost) {
     cancel?.("Prompt optimization cancelled.");
     return { ok: !!cancel };
   });
-  return () => { for (const cancel of running.values()) cancel("Bots stopped."); };
+  return () => {
+    connections.stop();
+    for (const cancel of running.values()) cancel("Bots stopped.");
+  };
 }
