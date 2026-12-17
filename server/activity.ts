@@ -13,7 +13,7 @@ const TURN_TAIL = 80;
 
 export async function turnStarted(host: BotsHost, journal: MemoryJournal, { agent }: { agent: Pick<PluginHookEvents["agent.turn.before"]["agent"], "id"> }): Promise<void> {
   const botId = await host.botIdOf(agent.id);
-  if (botId) await journal.begin(botId);
+  if (botId && !(await host.bot(botId))?.projectBinding) await journal.begin(botId);
 }
 
 export interface EndedTurn {
@@ -27,6 +27,7 @@ export async function turnEnded(host: BotsHost, journal: MemoryJournal, schedule
   const chat = await host.chatOf(agent.id);
   if (!chat) return null;
   const { botId } = chat;
+  if ((await host.bot(botId))?.projectBinding) return null;
   const title = chat.title?.trim() || agent.title?.trim() || "Untitled chat";
   await journal.end(botId, { id: agent.id, title });
   const { reply, tools } = lastTurn(await latestItems(host, agent.id));

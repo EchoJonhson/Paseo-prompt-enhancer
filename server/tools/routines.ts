@@ -28,7 +28,7 @@ export const proposeRoutine = defineTool({
 
 async function ownRoutines(caller: ToolCaller) {
   const bot = await caller.host.bot(caller.bot.id);
-  if (!bot || bot.archived) throw new Error("This bot is no longer available.");
+  if (!bot || bot.archived || bot.projectBinding) throw new Error("This bot is no longer available.");
   return bot.routines;
 }
 

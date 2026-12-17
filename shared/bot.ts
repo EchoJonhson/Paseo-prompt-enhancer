@@ -1,3 +1,5 @@
+import { PROJECT_BOUNDARY, ProjectAccessSchema, ProjectBindingSchema, ProjectTemplateSchema } from "./project-bots";
+import { EnhanceSettingsSchema } from "./enhance";
 import { validTimeZone } from "./routine-time";
 import { defineSettings } from "@getpaseo/plugin";
 import { z } from "zod";
@@ -150,6 +152,7 @@ const BotVoiceSchema = z.object({
 export type BotVoice = z.infer<typeof BotVoiceSchema>;
 
 export const BotSchema = z.object({
+  projectBinding: ProjectBindingSchema.optional(),
   id: z.string(),
   name: z.string(),
   /** One line: what the bot does. */
@@ -318,6 +321,9 @@ export const botSettings = defineSettings({
   version: 3,
   schema: z.object({
     bots: z.array(BotSchema).default([]),
+    projectTemplate: ProjectTemplateSchema.optional(),
+    projectAccess: z.array(ProjectAccessSchema).optional(),
+    enhance: EnhanceSettingsSchema.optional(),
     history: z.array(HistoryEntrySchema).default([]),
     /** Optional so documents written before it existed (and by older clients) stay valid. */
     ui: BotListUiSchema.optional(),
@@ -332,6 +338,37 @@ export const botSettings = defineSettings({
     proposalDecisions: z.array(z.object({ id: z.string(), status: z.enum(["accepted", "dismissed"]) })).max(200).optional(),
     /** Invalidates a delayed client's prepared application when retired receipts are removed. */
     proposalDecisionEpoch: z.number().int().nonnegative().optional(),
+  }).superRefine((values, context) => {
+    // A regular settings edit cannot detach a managed bot or turn an unrelated bot into its replacement.
+    if (!values.projectAccess?.length) return;
+    const byId = new Map<string, Bot | null>();
+    for (const bot of values.bots) byId.set(bot.id, byId.has(bot.id) ? null : bot);
+    for (const access of values.projectAccess) {
+      for (const link of access.workspaces) {
+        const bot = byId.get(link.botId);
+        const binding = bot?.projectBinding;
+        if (!bot || !binding || binding.projectId !== access.projectId || binding.workspaceId !== link.workspaceId ||
+            (binding.enabled && !access.enabled) || bot.hostId !== null || !bot.cwd) {
+          context.addIssue({ code: "custom", message: "Invalid project bot binding.", path: ["projectAccess"] });
+        }
+        // A bot cannot be claimed a second time by another scope.
+        byId.delete(link.botId);
+      }
+    }
+  }).transform((values) => {
+    // Library deletions and ordinary client saves also pass here. Keep exactly one source
+    // for settings used by new sessions, even if a client has an older copy of a bot.
+    const template = values.projectTemplate;
+    if (!template) return values;
+    template.skillIds = template.skillIds.filter((id) => values.library?.skills.some((item) => item.id === id));
+    template.mcpServerIds = template.mcpServerIds.filter((id) => values.library?.mcpServers.some((item) => item.id === id));
+    for (const bot of values.bots) {
+      if (!bot.projectBinding) continue;
+      Object.assign(bot, template, {
+        modeId: null, memory: false, contactBots: "off", alwaysAllow: [], apps: [], appRules: {}, routines: [], playbooks: [],
+      });
+    }
+    return values;
   }),
   migrate: (values, fromVersion) => {
     let migrated = values;
@@ -423,6 +460,7 @@ export function uniqueName(name: string, taken: ReadonlySet<string>): string {
 
 /** Records `previous` so it can be undone, coalescing bursts of edits into one step. */
 export function pushHistory(history: readonly HistoryEntry[], previous: Bot, now: Date = new Date()): HistoryEntry[] {
+  if (previous.projectBinding) return [...history];
   const latest = [...history].reverse().find((entry) => entry.botId === previous.id);
   if (latest && now.getTime() - Date.parse(latest.at) < HISTORY_COALESCE_MS) return [...history];
   const next = [...history, { botId: previous.id, at: now.toISOString(), snapshot: previous }];
@@ -444,6 +482,7 @@ function newPresetId(): string {
 }
 
 export function presetFromBot(bot: Bot, now: string = new Date().toISOString()): Preset {
+  if (bot.projectBinding) throw new Error("Project bots cannot be saved as presets.");
   return { id: newPresetId(), name: bot.name, title: bot.title, description: bot.description, avatar: bot.avatar, soul: bot.soul, playbooks: bot.playbooks, skillIds: bot.skillIds, createdAt: now };
 }
 
@@ -507,6 +546,12 @@ export interface PromptSection {
  */
 export function promptSections(bot: Bot, context: PromptContext): PromptSection[] {
   const sections: PromptSection[] = [];
+  if (bot.projectBinding) {
+    sections.push({ title: "Prompt Architect", text: PROJECT_BOUNDARY });
+    sections.push({ title: "Standing instructions", text: bot.soul.trim() });
+    if (context.skills.length) sections.push({ title: "Skills", text: context.skills.map((skill) => `- ${skill.name}: ${skill.description} (${skill.path})`).join("\n") });
+    return sections;
+  }
   const persona = [`You are ${bot.name.trim()}, a personal bot running inside Paseo.`];
   if (bot.title.trim()) persona.push(`Role: ${bot.title.trim()}`);
   if (bot.description.trim()) persona.push(`About: ${bot.description.trim()}`);
@@ -621,19 +666,19 @@ export interface PluginServers {
 export function buildAgentConfig(bot: Bot, library: Library, model: string, systemPrompt: string, plugin: PluginServers = {}) {
   const mcpServers: Record<string, McpServerConfig> = {
     ...mcpServersRecord(botMcpServers(bot, library)),
-    ...(plugin.apps ? { [APPS_MCP_NAME]: plugin.apps } : {}),
+    ...(plugin.apps && !bot.projectBinding ? { [APPS_MCP_NAME]: plugin.apps } : {}),
     ...(plugin.tools ? { [TOOLS_MCP_NAME]: plugin.tools } : {}),
   };
   // The plugin's quiet tools (reading, or proposing what the user confirms) run without prompts;
   // asking another bot does too once the user allowed it for this bot.
-  const quiet = plugin.tools ? [...QUIET_TOOLS, ...(bot.contactBots === "allow" ? ["ask_bot"] : [])].map((tool) => `${TOOLS_MCP_NAME}/${tool}`) : [];
+  const quiet = plugin.tools ? (bot.projectBinding ? ["show_card"] : [...QUIET_TOOLS, ...(bot.contactBots === "allow" ? ["ask_bot"] : [])]).map((tool) => `${TOOLS_MCP_NAME}/${tool}`) : [];
   // Paseo rejects the whole request when a grant names a server it doesn't carry
   // (a server switched off for the bot, or Paseo's own, which is added later),
   // and when the provider can't take exact grants at all.
-  const preapproved = supportsToolGrants(bot.provider) ? toolGrants([...quiet, ...bot.alwaysAllow]).filter((grant) => grant.server in mcpServers) : [];
+  const preapproved = supportsToolGrants(bot.provider) ? toolGrants(bot.projectBinding ? quiet : [...quiet, ...bot.alwaysAllow]).filter((grant) => grant.server in mcpServers) : [];
   return {
     provider: `${bot.provider}/${model}`,
-    ...(bot.modeId ? { modeId: bot.modeId } : {}),
+    ...(bot.modeId && !bot.projectBinding ? { modeId: bot.modeId } : {}),
     ...(bot.thinkingOptionId ? { thinkingOptionId: bot.thinkingOptionId } : {}),
     systemPrompt,
     ...(Object.keys(mcpServers).length > 0 ? { mcpServers } : {}),

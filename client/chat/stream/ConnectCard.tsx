@@ -8,6 +8,7 @@ import { BOT_LABEL } from "../../../shared/bot";
 import { useAppsAccounts, useAppsCatalog } from "../../library/apps";
 import { AppLogo } from "../../library/parts";
 import { errorText } from "../../native";
+import { isProjectBot } from "../../project-bots";
 import { StatusBadge } from "../../panel/controls";
 import { ui } from "../../typography";
 import { useBotSettings } from "../../useBotSettings";
@@ -49,7 +50,7 @@ export function ConnectCard({ colors, signIn, since, agentId, botId }: { colors:
 
   const open = async () => {
     try {
-      if (bot && !bot.apps.includes(signIn.slug)) {
+      if (bot && !isProjectBot(bot) && !bot.apps.includes(signIn.slug)) {
         await commit((current) => ({ ...current, bots: current.bots.map((entry) => (entry.id === bot.id ? { ...entry, apps: [...entry.apps, signIn.slug] } : entry)) }));
       }
       await openExternalUrl(signIn.url);

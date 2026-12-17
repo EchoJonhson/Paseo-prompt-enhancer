@@ -167,6 +167,7 @@ export class HandoffNotifications {
     const request = handoffRequest(labels, agentMetadata);
     if (!target || !labels || !request?.notify) return;
     if (target.archivedAt || event.agent.id === request.requesterAgentId) return;
+    if ((await this.host.bots()).some((bot) => bot.projectBinding && (bot.id === labels[BOT_LABEL] || bot.id === request.requesterBotId))) return;
     const fromMetadata = agentMetadata?.[HANDOFF_REQUEST_METADATA] !== undefined;
     const id = botNoticeId(event.agent.id, request, fromMetadata);
     await this.exclusive(id, async () => {
@@ -212,7 +213,7 @@ export class HandoffNotifications {
     ]);
     // Invalid/unavailable settings are not evidence that a bot was deleted.
     if (!values) return;
-    const bots = values.bots;
+    const bots = values.bots.filter((bot) => !bot.projectBinding);
     const permitted = bots.some((bot) => bot.id === notice.requesterBotId && !bot.archived)
       && bots.some((bot) => bot.id === notice.targetBotId && !bot.archived)
       && requester && !requester.agent.archivedAt && requester.agent.labels?.[BOT_LABEL] === notice.requesterBotId

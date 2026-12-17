@@ -98,6 +98,7 @@ async function collect(root: string, budget: ExportBudget, memoryOnly = false): 
 }
 
 export async function exportBot({ bot, includeMemory }: { bot: Bot; includeMemory: boolean }, library: Library) {
+  if (bot.projectBinding) throw new Error("Project bots cannot be exported.");
   const skills = botSkills(bot, library);
   const files: Record<string, string> = {};
   const budget: ExportBudget = { files: 0, bytes: 0 };

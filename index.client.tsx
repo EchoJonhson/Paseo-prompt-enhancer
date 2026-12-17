@@ -4,7 +4,10 @@ import { View } from "react-native";
 import { z } from "zod";
 import { BotsAutoRenameSettingsScreen } from "./client/AutoRenameSettings";
 import { BotsSurface } from "./client/BotsSurface";
-import { BOT_SCREENS, hasNavigated, noteNavigation, resolveBotScreen } from "./client/screen-navigation";
+import { NewWorkspaceProjectToggle } from "./client/NewWorkspaceProjectToggle";
+import { OfficialComposerEnhanceButton, OfficialComposerEnhancePill } from "./client/enhance/EnhanceUi";
+import { enhanceStrings } from "./client/i18n/enhance";
+import { BOT_SCREENS, hasNavigated, noteNavigation, projectsScreen, resolveBotScreen } from "./client/screen-navigation";
 import { NativeConnectCard } from "./client/chat/stream/ConnectCard";
 import { ProposalCard } from "./client/chat/stream/ProposalCard";
 import { RoutineRunCard } from "./client/chat/stream/RoutineRunCard";
@@ -26,7 +29,9 @@ import { appSignIns } from "./shared/apps";
 import { BOT_LABEL } from "./shared/bot";
 import { proposalIdOf } from "./shared/proposals";
 import { APP_SIGN_IN_CARD, AppSignInSchema, helloRpc, ROUTINE_RUN_CARD, RoutineRunCardSchema } from "./shared/rpc";
+import { projectOpenRpc, projectStateRpc } from "./shared/project-bots";
 import { LEARN_COMMAND, learnPrompt } from "./shared/skills";
+import { newUuid } from "./shared/uuid";
 
 /** The plugin's screen, under the id of the sidebar item it replaced so saved links still open it. */
 const BOTS_SCREEN = "bots";
@@ -103,6 +108,63 @@ export default function contribute(client: PluginClientContext) {
       noteNavigation();
       openScreen({ screenId: BOTS_SCREEN });
     },
+  });
+  client.addCommandCenterItem({
+    id: "manage-project-architects",
+    title: navStrings.message("commands.manageProjectArchitects"),
+    icon: "Sparkles",
+    keywords: ["bot", "prompt", "architect", "project", "template", "需求架构师", "项目", "模板"],
+    context: "global",
+    onSelect({ openScreen }) {
+      noteNavigation();
+      openScreen(projectsScreen());
+    },
+  });
+  client.addCommandCenterItem({
+    id: "open-project-architect",
+    title: navStrings.message("commands.openProjectArchitect"),
+    icon: "Sparkles",
+    keywords: ["bot", "prompt", "architect", "project", "workspace", "需求架构师", "项目"],
+    context: "workspace",
+    async onSelect({ workspace, rpc, openScreen }) {
+      const state = await rpc(projectStateRpc, {});
+      const project = state.projects.find((entry) => entry.projectId === workspace.projectId);
+      noteNavigation();
+      if (!project || !project.enabled) {
+        openScreen(projectsScreen({ projectId: workspace.projectId, workspaceId: workspace.id, notice: "disabled" }));
+        return;
+      }
+      if (workspace.background) {
+        openScreen(projectsScreen({ projectId: workspace.projectId }));
+        return;
+      }
+      const { botId } = await rpc(projectOpenRpc, {
+        projectId: workspace.projectId,
+        workspaceId: workspace.id,
+      });
+      openScreen({
+        screenId: "bot-chat",
+        params: {
+          botId,
+          title: workspace.title || workspace.name || project.name,
+          draftId: newUuid(),
+          projectOpen: "1",
+        },
+      });
+    },
+  });
+  client.addNewWorkspaceItem?.({
+    id: "enable-project-architect",
+    Component: NewWorkspaceProjectToggle,
+  });
+  client.addComposerItem?.({
+    id: "prompt-enhancer",
+    Component: OfficialComposerEnhanceButton,
+  });
+  client.addComposerPillItem?.({
+    id: "prompt-enhancer",
+    title: enhanceStrings.message("button.title"),
+    Component: OfficialComposerEnhancePill,
   });
   // Bot chats opened in Paseo's own agent view get the same /learn and skill cards.
   client.addSlashCommand({

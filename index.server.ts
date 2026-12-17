@@ -4,6 +4,8 @@ import { turnEnded, turnStarted } from "./server/activity";
 import { CommandAllowlist } from "./server/commands";
 import { MemoryJournal } from "./server/journal";
 import { deleteLogDay, listLogDays, listMemory, readLogDay, readMemory } from "./server/memory";
+import { registerProjectBots, requireProjectBot } from "./server/project-bots";
+import { registerEnhance } from "./server/enhance";
 import { systemPrompt } from "./server/prompt";
 import { RoutineScheduler } from "./server/scheduler";
 import { exportBot, exportTeam, importBot, importTeam } from "./server/share";
@@ -85,16 +87,23 @@ export default function contribute(server: PluginServerContext) {
     .then(migrateBotSkills)
     .catch((error: unknown) => console.error("paseo-bots: couldn't prepare the Bots folder", error));
   const settings = server.registerSettings(botSettings);
-  const library = async () => {
-    const state = await settings.read();
-    return state.status === "ready" ? (state.values.library ?? EMPTY_LIBRARY) : EMPTY_LIBRARY;
-  };
   const host = new BotsHost(settings);
   const stopInteractions = registerInteractions(server, host);
   const stopHandoffs = registerHandoffs(server, host);
   const stopProposalNotifications = registerProposalNotifications(server, host);
   const disconnectSchedulerHost = connectSchedulerHost(host);
   const daemon = new DaemonControl();
+  registerProjectBots(server, host, daemon);
+  const stopEnhance = registerEnhance(server, host);
+  // Check saved identity too: a client may omit a binding from a serialized bot.
+  const ordinaryOnly = async (ids: string[]) => {
+    const values = await host.values();
+    if (!values) throw new Error("Bot settings are unavailable.");
+    if (values.bots.some((bot) => bot.projectBinding && ids.includes(bot.id))) {
+      throw new Error("This action is unavailable for project bots.");
+    }
+    return values.library ?? EMPTY_LIBRARY;
+  };
   // Paseo 0.18 added plugin notifications; older daemons just don't get them.
   const chats = new ChatControls(host, daemon, server.notifications ?? null);
   chats.register(server);
@@ -114,30 +123,41 @@ export default function contribute(server: PluginServerContext) {
     attach(context);
     return { scheduler: scheduler.running };
   });
-  server.handle(ensureBotHomeRpc, (input, context) => {
+  server.handle(ensureBotHomeRpc, async (input, context) => {
     attach(context);
+    await ordinaryOnly([input.botId]);
     return ensureBotHome(input);
   });
-  server.handle(systemPromptRpc, async (input, context) => systemPrompt(input, await library(), context.paseo, await host.values()));
-  server.handle(memoryListRpc, ({ botId }) => listMemory(botId));
-  server.handle(memoryReadRpc, ({ botId, name }) => readMemory(botId, name));
+  server.handle(systemPromptRpc, async (input, context) => {
+    const values = await host.values();
+    return systemPrompt(input, values?.library ?? EMPTY_LIBRARY, context.paseo, values);
+  });
+  server.handle(memoryListRpc, async ({ botId }) => { await ordinaryOnly([botId]); return listMemory(botId); });
+  server.handle(memoryReadRpc, async ({ botId, name }) => { await ordinaryOnly([botId]); return readMemory(botId, name); });
   server.handle(memoryWriteRpc, async ({ botId, name, text, expectedRevision }) => {
+    await ordinaryOnly([botId]);
     await journal.write(botId, name, text, "app", expectedRevision);
     return { ok: true };
   });
   server.handle(memoryDeleteRpc, async ({ botId, name, expectedRevision }) => {
+    await ordinaryOnly([botId]);
     await journal.write(botId, name, null, "app", expectedRevision);
     return { ok: true };
   });
-  server.handle(memoryJournalRpc, async ({ botId }) => ({
-    entries: (await journal.list(botId)).map(({ before, ...entry }) => ({ ...entry, canUndo: entry.kind === "created" || before !== null })),
-  }));
+  server.handle(memoryJournalRpc, async ({ botId }) => {
+    await ordinaryOnly([botId]);
+    return { entries: (await journal.list(botId)).map(({ before, ...entry }) => ({ ...entry, canUndo: entry.kind === "created" || before !== null })) };
+  });
   server.handle(memoryUndoRpc, async ({ botId, id }) => {
+    await ordinaryOnly([botId]);
     await journal.undo(botId, id);
     return { ok: true };
   });
-  server.handle(memoryLogRpc, async ({ botId, day }) => ({ ...(await listLogDays(botId)), text: day ? (await readLogDay(botId, day)).text : null }));
-  server.handle(memoryLogDeleteRpc, ({ botId, day }) => deleteLogDay(botId, day));
+  server.handle(memoryLogRpc, async ({ botId, day }) => {
+    await ordinaryOnly([botId]);
+    return { ...(await listLogDays(botId)), text: day ? (await readLogDay(botId, day)).text : null };
+  });
+  server.handle(memoryLogDeleteRpc, async ({ botId, day }) => { await ordinaryOnly([botId]); return deleteLogDay(botId, day); });
   server.handle(skillImportRpc, importSkills);
   server.handle(skillReadRpc, readSkill);
   server.handle(skillWriteRpc, writeSkill);
@@ -165,9 +185,13 @@ export default function contribute(server: PluginServerContext) {
   server.handle(appsDisconnectRpc, disconnect);
   server.handle(appsRenameRpc, renameAccount);
   server.handle(appsToolsRpc, appTools);
-  server.handle(mountRpc, async ({ botId, agentId }) => {
-    const bot = await host.bot(botId);
-    return { tools: await relay.mountTools(botId, agentId), apps: bot?.apps.length ? await relay.mountApps(botId) : null };
+  server.handle(mountRpc, async ({ botId, agentId }, context) => {
+    attach(context);
+    const values = await host.values();
+    const bot = values?.bots.find((entry) => entry.id === botId);
+    if (!values || !bot || bot.archived) throw new Error("This bot is unavailable.");
+    if (bot.projectBinding) await requireProjectBot(context.paseo, values, botId, bot.projectBinding.workspaceId, bot.cwd);
+    return { tools: await relay.mountTools(botId, agentId), apps: !bot.projectBinding && bot.apps.length ? await relay.mountApps(botId) : null };
   });
   server.handle(proposalGetRpc, async ({ id }) => ({ proposal: await getProposal(id) }));
   server.handle(proposalPrepareRpc, ({ id, receiptIds }) => prepareProposal(id, receiptIds));
@@ -186,12 +210,21 @@ export default function contribute(server: PluginServerContext) {
     return scheduler.cancelRun(botId, routineId, runId);
   });
   server.handle(routineWebhookRpc, ({ routineId, rotate }) => scheduler.webhookUrl(routineId, rotate));
-  server.handle(commandListRpc, async ({ botId }) => ({ rules: await commands.list(botId) }));
-  server.handle(commandAllowRpc, async ({ botId, command, cwd }) => ({ rule: await commands.add(botId, command, cwd) }));
-  server.handle(commandRemoveRpc, async ({ botId, id }) => ({ ok: await commands.remove(botId, id) }));
-  server.handle(exportBotRpc, async (input) => exportBot(input, await library()));
-  server.handle(importBotRpc, importBot);
-  server.handle(exportTeamRpc, async (input) => exportTeam(input, await library()));
+  server.handle(commandListRpc, async ({ botId }) => {
+    await ordinaryOnly([botId]);
+    return { rules: await commands.list(botId) };
+  });
+  server.handle(commandAllowRpc, async ({ botId, command, cwd }) => {
+    await ordinaryOnly([botId]);
+    return { rule: await commands.add(botId, command, cwd) };
+  });
+  server.handle(commandRemoveRpc, async ({ botId, id }) => {
+    await ordinaryOnly([botId]);
+    return { ok: await commands.remove(botId, id) };
+  });
+  server.handle(exportBotRpc, async (input) => exportBot(input, await ordinaryOnly([input.bot.id])));
+  server.handle(importBotRpc, async (input) => { await ordinaryOnly([input.botId]); return importBot(input); });
+  server.handle(exportTeamRpc, async (input) => exportTeam(input, await ordinaryOnly(input.bots.map((bot) => bot.id))));
   server.handle(importTeamRpc, importTeam);
   server.handle(uploadRpc, saveUpload);
   server.addHook("agent.turn.before", async (event, context) => {
@@ -204,7 +237,7 @@ export default function contribute(server: PluginServerContext) {
     const shell = shellCommand(request, agent.cwd);
     if (!shell) return;
     const chat = await host.chatOf(agent.id);
-    if (!chat || !(await commands.matches(chat.botId, shell.command, shell.cwd))) return;
+    if (!chat || (await host.bot(chat.botId))?.projectBinding || !(await commands.matches(chat.botId, shell.command, shell.cwd))) return;
     await context.paseo.agents
       .ref(agent.id)
       .respondToPermission({ requestId: request.id, response: { behavior: "allow" } })
@@ -220,6 +253,7 @@ export default function contribute(server: PluginServerContext) {
   });
 
   return async () => {
+    stopEnhance();
     oauthProxy.stop();
     await oauth.stop();
     cancelLogin();

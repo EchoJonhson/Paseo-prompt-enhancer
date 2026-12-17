@@ -1,3 +1,4 @@
+import { TEAM_MANAGER_ENABLED } from "./project-bots";
 import type { WireAttachment } from "./attachments";
 import { BOT_LABEL, buildAgentConfig, defaultModelId, type AutoRename, type Bot, type Library, type PluginServers } from "./bot";
 
@@ -37,7 +38,7 @@ export function isNotBotChat(labels: Record<string, string> | null | undefined):
   return isSubagentLabels(labels) || !!labels?.[HELPER_LABEL];
 }
 
-export type BotWorkspaceIdentity = Pick<Bot, "id" | "name" | "cwd" | "chatWorkspace">;
+export type BotWorkspaceIdentity = Pick<Bot, "id" | "name" | "cwd" | "chatWorkspace" | "projectBinding">;
 
 export interface BotWorkspaceCandidate {
   id?: string;
@@ -55,6 +56,8 @@ export interface BotWorkspaceCandidate {
  *   workspace (owned by Bots) or a visible workspace when `chatWorkspace === "visible"`.
  */
 export function isBotWorkspace(workspace: BotWorkspaceCandidate, bot: BotWorkspaceIdentity): boolean {
+  // Project workspaces are shared with ordinary Paseo agents. Only a label owns a chat.
+  if (bot.projectBinding) return false;
   const dir = normalize(workspace.workspaceDirectory ?? workspace.projectRootPath);
   if (!dir) return false;
   if (bot.cwd) {
@@ -75,6 +78,13 @@ export function isBotWorkspace(workspace: BotWorkspaceCandidate, bot: BotWorkspa
 // root, so the app and the server pass their Paseo API in, and it's checked against this.
 
 interface ChatWorkspace {
+  id?: string;
+  internal?: boolean;
+  archivedAt?: string | null;
+  archivingAt?: string | null;
+  projectKey?: string;
+  workspaceKind?: string;
+  project?: { projectKey: string; checkout?: { cwd: string } };
   background?: boolean;
   projectId: string;
   projectRootPath: string;
@@ -163,14 +173,45 @@ async function ensureBotWorkspace(api: ChatApi, bot: Bot, placement: BotPlacemen
 
 /** Renames the bot's workspace after the bot is renamed; does nothing if it doesn't exist yet. */
 export async function syncBotWorkspaceTitle(api: ChatApi, bot: Bot, placement: BotPlacement): Promise<void> {
-  if (placement.projectRoot === null) return;
+  if (bot.projectBinding || placement.projectRoot === null) return;
   const { entries } = await api.workspaces.list({ filter: { includeBackground: true } });
   // Both of the bot's workspaces (background and visible) carry its name.
   const mine = entries.filter((workspace) => normalize(workspace.workspaceDirectory ?? workspace.projectRootPath) === normalize(placement.path));
   for (const workspace of mine) if (workspace.title !== bot.name) await api.workspaces.ref(workspace).setTitle(bot.name);
 }
 
+/** A project chat uses an existing foreground workspace only. Never open a folder as a fallback. */
+export function matchesProjectWorkspace(project: ChatWorkspace, workspace: ChatWorkspace, workspaceId: string, path: string): boolean {
+  // Paseo 0.21.5 can use the project ID in a workspace placement while the
+  // project directory exposes a host-qualified key. Check both fields independently.
+  const matchesKey = (key: string) => key === project.projectId || (!!project.projectKey && key === project.projectKey);
+  return !!workspaceId && workspace.id === workspaceId && !!project.projectId && workspace.projectId === project.projectId
+    && !!project.projectRootPath && workspace.projectRootPath === project.projectRootPath
+    && (workspace.projectKey === undefined || matchesKey(workspace.projectKey))
+    && (!workspace.project || matchesKey(workspace.project.projectKey))
+    && (!workspace.project?.checkout || workspace.project.checkout.cwd === path)
+    && !(workspace.workspaceKind === "worktree" && path === project.projectRootPath)
+    && !workspace.background && !workspace.internal && !workspace.archivingAt && !workspace.archivedAt
+    && !!path && /^(?:\/|[a-z]:[\\/]|\\\\)/i.test(path) && !path.includes("\0") && workspace.workspaceDirectory === path;
+}
+
+async function projectWorkspace(api: ChatApi, { bot, placement, projectWorkspaceId }: StartChatInput) {
+  const binding = bot.projectBinding;
+  if (!binding?.enabled || bot.archived || bot.hostId !== null || !bot.cwd || placement.projectRoot !== null ||
+      placement.path !== bot.cwd || !projectWorkspaceId || projectWorkspaceId !== binding.workspaceId) {
+    throw new Error("Invalid or disabled project bot binding.");
+  }
+  const handle = api.workspaces.ref(projectWorkspaceId);
+  const [{ projects }, current] = await Promise.all([api.projects.list(), handle.refresh()]);
+  const matches = projects.filter((project) => project.projectId === binding.projectId);
+  if (matches.length !== 1 || !current || !matchesProjectWorkspace(matches[0]!, current, projectWorkspaceId, bot.cwd)) {
+    throw new Error("The project workspace has changed or is unavailable. Reopen it from Projects.");
+  }
+  return handle;
+}
+
 export interface StartChatInput {
+  projectWorkspaceId?: string;
   bot: Bot;
   /** Resolves the bot's MCP servers. */
   library: Library;
@@ -196,13 +237,15 @@ export interface StartChatInput {
  */
 export async function startBotChat(api: ChatApi, input: StartChatInput): Promise<string> {
   const { bot } = input;
-  const model = bot.model ?? (await resolveDefaultModel(api, bot.provider));
-  const workspace = await ensureBotWorkspace(api, bot, input.placement);
+  if (input.projectWorkspaceId !== undefined && !bot.projectBinding) throw new Error("Only a project bot can use a project workspace.");
+  const model = (bot.projectBinding ? bot.model?.trim() || null : bot.model) ?? (await resolveDefaultModel(api, bot.provider));
+  const workspace = bot.projectBinding ? await projectWorkspace(api, input) : await ensureBotWorkspace(api, bot, input.placement);
+  const metadata = bot.projectBinding ? { [TEAM_MANAGER_ENABLED]: false } : input.metadata;
   const agent = await workspace.agents.create({
     ...(input.agentId ? { agentId: input.agentId } : {}),
     config: buildAgentConfig(bot, input.library, model, input.systemPrompt, input.plugin),
-    labels: { [BOT_LABEL]: bot.id, ...input.labels },
-    ...(input.metadata ? { metadata: input.metadata } : {}),
+    labels: bot.projectBinding ? { [BOT_LABEL]: bot.id } : { [BOT_LABEL]: bot.id, ...input.labels },
+    ...(metadata ? { metadata } : {}),
     prompt: input.prompt,
     ...(input.title ? { title: input.title.slice(0, MAX_TITLE_CHARS) } : {}),
     ...(input.images?.length ? { images: input.images } : {}),

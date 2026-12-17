@@ -46,6 +46,8 @@ export interface ChatMenuContext {
 interface BotSidebarProps {
   colors: Colors;
   bots: readonly Bot[];
+  /** Enabled project-bound Prompt Architect bots, shown in their own isolated section. */
+  projectBots?: readonly Bot[];
   /** With teams, the open team tab: the list shows its bots. */
   openTab: TeamTab | null;
   /** Archived bots hidden by the display preferences. Keeps the header (and its menu) up when they're all that's left. */
@@ -69,6 +71,7 @@ interface BotSidebarProps {
   onDisplayMenu(anchor: LayoutRectangle): void;
   onEditTeam(group: BotGroup): void;
   onTeamMap(): void;
+  onOpenProjects?(): void;
 }
 
 const noSelect = { userSelect: "none" } as object;
@@ -76,7 +79,7 @@ const noSelect = { userSelect: "none" } as object;
 const CHEVRON_COLOR = "#9ca3af";
 
 export function BotSidebar(props: BotSidebarProps) {
-  const { colors, bots, openTab, ui: listUi, hiddenArchivedCount, bottomInset, onNewBot, onShowArchived, onTeamMap, onEditTeam } = props;
+  const { colors, bots, projectBots = [], openTab, ui: listUi, hiddenArchivedCount, bottomInset, onNewBot, onShowArchived, onTeamMap, onEditTeam, onOpenProjects } = props;
   const t = useStrings(surfaceStrings);
   const tokens = nativeTokens(colors);
   const [query, setQuery] = useState("");
@@ -95,25 +98,27 @@ export function BotSidebar(props: BotSidebarProps) {
   const rowProps = { ...props, onSelect: (next: Selection) => { capturePosition.current(); props.onSelect(next); } };
   const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const available = openTab?.bots ?? bots;
-  const shown = available.filter((bot) => {
-    const text = `${bot.name} ${bot.title} ${bot.description}`.toLocaleLowerCase();
+  const matchesQuery = (bot: Bot) => {
+    const text = `${bot.name} ${bot.title} ${bot.description} ${bot.cwd ?? ""}`.toLocaleLowerCase();
     return terms.every((term) => text.includes(term));
-  });
+  };
+  const shown = available.filter(matchesQuery);
+  const shownProjects = projectBots.filter(matchesQuery);
   const pinnedIds = new Set(listUi.pinnedChats.map((pin) => pin.chatId));
-  const listedBots = new Map(shown.map((bot) => [bot.id, bot]));
+  const listedBots = new Map([...shown, ...shownProjects].map((bot) => [bot.id, bot]));
   const pins = listUi.pinnedChats.filter((pin) => listedBots.has(pin.botId));
   const leadId = openTab?.group?.leadId ?? null;
-  if (props.splash && bots.length === 0 && hiddenArchivedCount === 0 && pins.length === 0 && !openTab) {
+  if (props.splash && bots.length === 0 && projectBots.length === 0 && hiddenArchivedCount === 0 && pins.length === 0 && !openTab) {
     return (
       <View style={{ flex: 1, paddingBottom: bottomInset, backgroundColor: tokens.surfaceSidebar }}>
         <Splash colors={colors} background={tokens.surfaceSidebar} />
-        <Footer colors={colors} touch={props.touch} onNewBot={onNewBot} onTeamMap={onTeamMap} />
+        <Footer colors={colors} touch={props.touch} onNewBot={onNewBot} onTeamMap={onTeamMap} onOpenProjects={onOpenProjects} />
       </View>
     );
   }
   return (
     <View style={{ flex: 1, paddingBottom: bottomInset, backgroundColor: tokens.surfaceSidebar }}>
-      {available.length || query ? <View style={{ paddingHorizontal: 8, paddingTop: 8, paddingBottom: 6 }}><SearchField colors={colors} value={query} onChangeText={setQuery} placeholder={t("sidebar.findBots")} /></View> : null}
+      {available.length || projectBots.length || query ? <View style={{ paddingHorizontal: 8, paddingTop: 8, paddingBottom: 6 }}><SearchField colors={colors} value={query} onChangeText={setQuery} placeholder={t("sidebar.findBots")} /></View> : null}
       <ScrollView
         ref={listRef}
         testID="bots-chat-list"
@@ -127,9 +132,9 @@ export function BotSidebar(props: BotSidebarProps) {
         {shown.map((bot) => (
           <BotGroup key={bot.id} {...rowProps} tokens={tokens} bot={bot} lead={bot.id === leadId} pinnedIds={pinnedIds} />
         ))}
-        {terms.length > 0 && shown.length === 0 ? <EmptyState colors={colors} title={t("sidebar.noMatchTitle")} description={t("sidebar.noMatchDescription")} action={{ icon: "X", label: t("sidebar.clearSearch"), onPress: () => setQuery("") }} /> : openTab?.group && shown.length === 0 ? (
+        {terms.length > 0 && shown.length === 0 && shownProjects.length === 0 ? <EmptyState colors={colors} title={t("sidebar.noMatchTitle")} description={t("sidebar.noMatchDescription")} action={{ icon: "X", label: t("sidebar.clearSearch"), onPress: () => setQuery("") }} /> : openTab?.group && shown.length === 0 ? (
           <EmptyState colors={colors} title={t("sidebar.emptyTeamTitle")} description={t("sidebar.emptyTeamDescription")} action={{ icon: "Pencil", label: t("sidebar.editTeam"), onPress: () => onEditTeam(openTab.group!) }} />
-        ) : bots.length === 0 ? (
+        ) : bots.length === 0 && projectBots.length === 0 ? (
           hiddenArchivedCount > 0 ? (
             <EmptyState
               colors={colors}
@@ -141,8 +146,19 @@ export function BotSidebar(props: BotSidebarProps) {
             <EmptyState colors={colors} title={t("sidebar.noBotsTitle")} description={t("sidebar.noBotsDescription")} action={{ icon: "Plus", label: t("sidebar.newBot"), onPress: onNewBot }} />
           )
         ) : null}
+        {onOpenProjects || shownProjects.length > 0 ? (
+          <View testID="sidebar-project-architects" style={{ marginTop: 8 }}>
+            <ProjectSectionHeader colors={colors} onOpenProjects={onOpenProjects} />
+            {shownProjects.map((bot) => (
+              <BotGroup key={bot.id} {...rowProps} tokens={tokens} bot={bot} pinnedIds={pinnedIds} />
+            ))}
+            {shownProjects.length === 0 && terms.length === 0 && onOpenProjects ? (
+              <ProjectManageRow colors={colors} onPress={onOpenProjects} />
+            ) : null}
+          </View>
+        ) : null}
       </ScrollView>
-      <Footer colors={colors} touch={props.touch} onNewBot={onNewBot} onTeamMap={onTeamMap} />
+      <Footer colors={colors} touch={props.touch} onNewBot={onNewBot} onTeamMap={onTeamMap} onOpenProjects={onOpenProjects} />
     </View>
   );
 }
@@ -172,7 +188,61 @@ function SectionHeader({ colors, onDisplayMenu }: { colors: Colors; onDisplayMen
   );
 }
 
-function Footer({ colors, touch, onNewBot, onTeamMap }: { colors: Colors; touch: boolean; onNewBot(): void; onTeamMap(): void }) {
+function ProjectSectionHeader({ colors, onOpenProjects }: { colors: Colors; onOpenProjects?: () => void }) {
+  const t = useStrings(surfaceStrings);
+  const { hovered, hoverProps } = useHover();
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, paddingLeft: 8, paddingRight: 4, paddingTop: 4, paddingBottom: 4 }}>
+      <Text style={[{ fontSize: ui(12), color: colors.foregroundMuted }, noSelect]}>{t("sidebar.projects")}</Text>
+      {onOpenProjects ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("sidebar.projectSettings")}
+          {...tooltip(t("sidebar.projectSettings"), "bottom")}
+          onPress={onOpenProjects}
+          hitSlop={8}
+          {...hoverProps}
+          style={{ width: 28, height: 28, alignItems: "center", justifyContent: "center", borderRadius: 6, backgroundColor: hovered ? colors.surface1 : "transparent" }}
+        >
+          <Icon name="SlidersHorizontal" size={14} color={colors.foregroundMuted} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+function ProjectManageRow({ colors, onPress }: { colors: Colors; onPress(): void }) {
+  const t = useStrings(surfaceStrings);
+  const { hovered, hoverProps } = useHover();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t("sidebar.manageProjects")}
+      onPress={onPress}
+      {...hoverProps}
+      style={({ pressed }) => [
+        {
+          minHeight: 34,
+          paddingVertical: 6,
+          paddingHorizontal: 8,
+          borderRadius: 8,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 8,
+          backgroundColor: pressed ? colors.surface2 : hovered ? colors.surface1 : "transparent",
+        },
+        noSelect,
+      ]}
+    >
+      <Icon name="Sparkles" size={14} color={hovered ? colors.foreground : colors.foregroundMuted} />
+      <Text numberOfLines={1} style={{ flex: 1, minWidth: 0, fontSize: ui(13), color: hovered ? colors.foreground : colors.foregroundMuted }}>
+        {t("sidebar.manageProjects")}
+      </Text>
+    </Pressable>
+  );
+}
+
+function Footer({ colors, touch, onNewBot, onTeamMap, onOpenProjects }: { colors: Colors; touch: boolean; onNewBot(): void; onTeamMap(): void; onOpenProjects?: () => void }) {
   const t = useStrings(surfaceStrings);
   const openLibrary = useOpenLibrary();
   const { hovered, hoverProps } = useHover();
@@ -204,6 +274,7 @@ function Footer({ colors, touch, onNewBot, onTeamMap }: { colors: Colors; touch:
           {t("sidebar.newBot")}
         </Text>
       </Pressable>
+      {onOpenProjects ? <FooterIconButton colors={colors} touch={touch} icon="Sparkles" label={t("sidebar.projects")} onPress={onOpenProjects} /> : null}
       <FooterIconButton colors={colors} touch={touch} icon="Network" label={t("sidebar.teamMap")} onPress={onTeamMap} />
       <FooterIconButton colors={colors} touch={touch} icon="Blocks" label={t("sidebar.library")} onPress={() => openLibrary()} />
     </View>

@@ -34,6 +34,7 @@ function merge(current: unknown, base: unknown, edited: unknown): unknown {
 }
 
 export function mergeBotEdit(current: Bot, edit: BotEdit): Bot {
+  if (current.projectBinding || edit.base.projectBinding || edit.patch.projectBinding) return current;
   const result = { ...current };
   for (const field of Object.keys(edit.patch) as (keyof Bot)[]) {
     if (field === "id" || field === "createdAt") continue;

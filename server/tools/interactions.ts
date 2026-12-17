@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { InteractionSpecSchema } from "../../shared/interaction";
+import { requireProjectChat } from "../project-bots";
 import { interactions } from "../interactions";
 import { defineTool } from "./mcp";
 
@@ -11,6 +12,7 @@ export const showCard = defineTool({
     card: InteractionSpecSchema,
   }),
   async run({ key, card }, { bot, agentId, host }) {
+    if (bot.projectBinding) await requireProjectChat(host, bot.id, agentId);
     const saved = await interactions.create({ botId: bot.id, agentId, spec: card, key }, host.requirePaseo());
     return JSON.stringify({ cardId: saved.id, status: saved.status, instruction: saved.status === "pending" ? "The card is visible in the chat. Finish your turn and wait for the user to answer it. Do not perform its proposed action before that answer." : "This card already exists. Do not create a duplicate.", ...(saved.response ? { response: saved.response } : {}) });
   },

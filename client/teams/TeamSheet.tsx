@@ -11,6 +11,7 @@ import { Button, InputField, SheetActions, TextAreaField } from "../panel/contro
 import { ColourRow, pickPicture, PictureSource } from "../panel/picture";
 import { canPickFiles } from "../web";
 import { useStrings } from "../i18n";
+import { isProjectBot } from "../project-bots";
 import { teamStrings } from "../i18n/teams";
 
 type Colors = PluginTheme["colors"];
@@ -45,7 +46,7 @@ export function TeamSheet({
   const [memberIds, setMemberIds] = useState<string[]>(group ? [...new Set([...(group.leadId ? [group.leadId] : []), ...group.memberIds])] : []);
   const [leadId, setLeadId] = useState<string | null>(group?.leadId ?? null);
   const [instructions, setInstructions] = useState(group?.instructions ?? "");
-  const live = bots.filter((bot) => !bot.archived);
+  const live = bots.filter((bot) => !bot.archived && !isProjectBot(bot));
   const members = live.filter((bot) => memberIds.includes(bot.id));
   const lead = leadId && memberIds.includes(leadId) ? leadId : null;
 

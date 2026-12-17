@@ -176,7 +176,7 @@ async function* serverEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<{
   }
 }
 
-async function responseText(response: Response, limit = MAX_RESPONSE_BYTES): Promise<string> {
+export async function responseText(response: Response, limit = MAX_RESPONSE_BYTES): Promise<string> {
   if (!response.body) return "";
   const reader = response.body.getReader();
   let bytes = 0;

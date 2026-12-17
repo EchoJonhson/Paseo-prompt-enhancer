@@ -483,6 +483,24 @@ export function botMenuEntries(actions: BotMenuActions): MenuEntry[] {
   return entries;
 }
 
+export interface ProjectBotMenuActions {
+  onNewChat(): void;
+  onOpenProjectSettings(): void;
+  onOpenInPaseo?: () => void;
+  onCopyId(): void;
+}
+
+/** Restricted menu for workspace-bound Project Architect bots (no identity edit, export, preset or delete). */
+export function projectBotMenuEntries(actions: ProjectBotMenuActions): MenuEntry[] {
+  const entries: MenuEntry[] = [
+    { label: tr(surfaceStrings, "menus.newChat"), icon: "Plus", onSelect: actions.onNewChat },
+    { label: tr(surfaceStrings, "menus.projectSettings"), icon: "SlidersHorizontal", onSelect: actions.onOpenProjectSettings },
+  ];
+  if (actions.onOpenInPaseo) entries.push({ label: tr(surfaceStrings, "menus.openInPaseo"), icon: "ExternalLink", onSelect: actions.onOpenInPaseo });
+  entries.push({ label: tr(surfaceStrings, "menus.copyBotId"), icon: "Copy", onSelect: actions.onCopyId });
+  return entries;
+}
+
 export interface ChatMenuActions {
   pinned: boolean;
   onCopyPath(): void;
@@ -528,7 +546,9 @@ export function ExportDialog({ colors, bot, onClose }: { colors: Colors; bot: Bo
   const toast = useToast();
   const [includeMemory, setIncludeMemory] = useState(false);
   const [json, setJson] = useState<string | null>(null);
+  const blocked = !!bot.projectBinding;
   useEffect(() => {
+    if (blocked) return;
     let cancelled = false;
     setJson(null);
     exportBot({ bot, includeMemory })
@@ -538,7 +558,8 @@ export function ExportDialog({ colors, bot, onClose }: { colors: Colors; bot: Bo
       cancelled = true;
     };
     // The bot is a snapshot for this dialog; rebuild only when the memory choice changes.
-  }, [includeMemory]);
+  }, [blocked, includeMemory]);
+  if (blocked) return null;
   return (
     <Modal title={t("export.title", { name: bot.name })} open onOpenChange={(open) => !open && onClose()}>
       <Modal.Content>

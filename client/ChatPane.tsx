@@ -54,6 +54,10 @@ export interface ChatPaneProps {
   onOpenBotChat?(botId: string, chatId: string): void;
   /** Opens this chat in Paseo's own chat view (other plugins' cards are interactive there). */
   onOpenInPaseo?(): void;
+  /** True for workspace-bound Prompt Architect bots: replaces Bot settings panel with Project settings and exposes New chat. */
+  projectBot?: boolean;
+  onNewChat?(): void;
+  onOpenProjectSettings?(): void;
 }
 
 export interface OutgoingMessage {
@@ -63,7 +67,7 @@ export interface OutgoingMessage {
   attachments: ReturnType<typeof toWire>["attachments"];
 }
 
-export function ChatPane({ colors, theme, playAudio, bot, host, chat, chatId, panelOpen, layout, keyboardOpen, typeVersion, hostHeader = false, onBack, onBotMenu, onTogglePanel, onStart, onClientCommand, onOpenChat, onOpenBotChat, onOpenInPaseo }: ChatPaneProps) {
+export function ChatPane({ colors, theme, playAudio, bot, host, chat, chatId, panelOpen, layout, keyboardOpen, typeVersion, hostHeader = false, onBack, onBotMenu, onTogglePanel, onStart, onClientCommand, onOpenChat, onOpenBotChat, onOpenInPaseo, projectBot = false, onNewChat, onOpenProjectSettings }: ChatPaneProps) {
   const t = useStrings(surfaceStrings);
   const running = chat.agent?.status === "running" || chat.agent?.status === "initializing";
   const empty = chat.entries.length === 0 && !chat.loading && !chat.error && (chat.agent?.pendingPermissions.length ?? 0) === 0;
@@ -101,9 +105,12 @@ export function ChatPane({ colors, theme, playAudio, bot, host, chat, chatId, pa
         hostBadge={host.isLocal ? null : host.label}
         compact={layout.compact}
         panelOpen={panelOpen}
+        projectBot={projectBot}
         onBack={onBack}
         onMenu={onBotMenu}
         onTogglePanel={onTogglePanel}
+        onNewChat={onNewChat}
+        onOpenProjectSettings={onOpenProjectSettings}
         onFind={canFind ? () => setFindOpen((open) => !open) : undefined}
         onBookmarks={() => setBookmarksOpen(true)}
       />
@@ -139,12 +146,15 @@ interface HeaderProps {
   hostBadge: string | null;
   compact: boolean;
   panelOpen: boolean;
+  projectBot?: boolean;
   hostHeader?: boolean;
   /** The bot's picture for the phone toolbar, where Paseo's header already names the chat. */
   avatar?: Bot["avatar"];
   onBack?(): void;
   onMenu(anchor: LayoutRectangle | null): void;
   onTogglePanel(): void;
+  onNewChat?(): void;
+  onOpenProjectSettings?(): void;
   /** Opens or closes find in chat; absent while there's nothing to find. */
   onFind?: () => void;
   onBookmarks(): void;
@@ -154,7 +164,7 @@ interface HeaderProps {
 // 36 high on desktop with the title (weight 300) and project name inline; 56 on phones
 // with the title (weight 400) over a 12pt subtitle row. Icon buttons are 26 (desktop) or
 // 32 (phones) with 16pt glyphs; the back arrow is Paseo's BackHeader (ArrowLeft 20, 44pt box).
-function Header({ colors, title, subtitle, hostBadge, compact, panelOpen, onBack, onMenu, onTogglePanel, onFind, onBookmarks, hostHeader, avatar }: HeaderProps) {
+function Header({ colors, title, subtitle, hostBadge, compact, panelOpen, projectBot, onBack, onMenu, onTogglePanel, onNewChat, onOpenProjectSettings, onFind, onBookmarks, hostHeader, avatar }: HeaderProps) {
   const t = useStrings(surfaceStrings);
   const tokens = nativeTokens(colors);
   const menuButton = useRef<View>(null);
@@ -168,8 +178,8 @@ function Header({ colors, title, subtitle, hostBadge, compact, panelOpen, onBack
         {onBack ? <HeaderButton colors={colors} compact touch icon="ArrowLeft" label={t("chat.backToBots")} onPress={onBack} /> : null}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={t("chat.showSettings")}
-          onPress={onTogglePanel}
+          accessibilityLabel={projectBot ? t("chat.projectSettings") : t("chat.showSettings")}
+          onPress={projectBot && onOpenProjectSettings ? onOpenProjectSettings : onTogglePanel}
           style={({ pressed }) => ({ flexShrink: 1, minHeight: 44, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 8, borderRadius: 8, backgroundColor: pressed ? tokens.interactionHighlight : "transparent" })}
         >
           {avatar ? <Avatar avatar={avatar} size={26} /> : null}
@@ -180,6 +190,7 @@ function Header({ colors, title, subtitle, hostBadge, compact, panelOpen, onBack
           <Icon name="ChevronRight" size={16} color={colors.foregroundMuted} />
         </Pressable>
         <View style={{ flex: 1 }} />
+        {projectBot && onNewChat ? <HeaderButton colors={colors} compact touch icon="Plus" label={t("chat.newChatAction")} onPress={onNewChat} /> : null}
         {onFind ? <HeaderButton colors={colors} compact touch icon="Search" label={t("chat.find")} onPress={onFind} /> : null}
         <HeaderButton colors={colors} compact touch icon="Bookmark" label={t("chat.saved")} onPress={onBookmarks} />
         <View ref={menuButton} collapsable={false}>
@@ -235,10 +246,15 @@ function Header({ colors, title, subtitle, hostBadge, compact, panelOpen, onBack
           <HeaderButton colors={colors} compact icon="Ellipsis" label={t("chat.botActions")} onPress={openMenu} />
         </View>
       ) : null}
+      {projectBot && onNewChat ? <HeaderButton colors={colors} compact={compact} icon="Plus" label={t("chat.newChatAction")} onPress={onNewChat} /> : null}
       {onFind ? <HeaderButton colors={colors} compact={compact} icon="Search" label={t("chat.find")} onPress={onFind} /> : null}
       <HeaderButton colors={colors} compact={compact} icon="Bookmark" label={t("chat.saved")} onPress={onBookmarks} />
-      {/* On desktop the open panel owns its close button, so the toggle hides (workspace-explorer-toggle.tsx). */}
-      {compact || !panelOpen ? (
+      {projectBot ? (
+        onOpenProjectSettings ? (
+          <HeaderButton colors={colors} compact={compact} icon="SlidersHorizontal" label={t("chat.projectSettings")} onPress={onOpenProjectSettings} />
+        ) : null
+      ) : compact || !panelOpen ? (
+        /* On desktop the open panel owns its close button, so the toggle hides (workspace-explorer-toggle.tsx). */
         <HeaderButton colors={colors} compact={compact} icon="PanelRight" label={t("chat.showSettings")} expanded={panelOpen} onPress={onTogglePanel} />
       ) : null}
     </View>

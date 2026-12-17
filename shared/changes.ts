@@ -283,7 +283,7 @@ function byRef<T>(items: readonly T[], ref: string, id: (item: T) => string, nam
   throw new Error(`There's no ${what} called "${wanted}".${known.length ? ` There are: ${known.slice(0, 30).join(", ")}.` : ""}`);
 }
 
-const findBot = (values: BotSettingsValues, ref: string) => byRef(values.bots, ref, (bot) => bot.id, (bot) => bot.name, "bot");
+const findBot = (values: BotSettingsValues, ref: string) => byRef(values.bots.filter((bot) => !bot.projectBinding), ref, (bot) => bot.id, (bot) => bot.name, "bot");
 const findTeam = (values: BotSettingsValues, ref: string) => byRef(values.groups ?? [], ref, (group) => group.id, (group) => group.name, "team");
 const findSkill = (library: Library, ref: string) => byRef(library.skills, ref, (skill) => skill.id, (skill) => skill.id, "skill");
 const findServer = (library: Library, ref: string) => byRef(library.mcpServers, ref, (server) => server.id, (server) => server.name, "MCP server");
@@ -796,9 +796,10 @@ export function setupOverview(values: BotSettingsValues, providers: readonly Pro
   const library = values.library ?? EMPTY_LIBRARY;
   const groups = values.groups ?? [];
   const defaults = values.defaults ?? DEFAULT_BOT_DEFAULTS;
-  const byId = new Map(values.bots.map((bot) => [bot.id, bot.name]));
+  const bots = values.bots.filter((bot) => !bot.projectBinding);
+  const byId = new Map(bots.map((bot) => [bot.id, bot.name]));
   const sections = [
-    `Bots (${values.bots.length}):\n${values.bots.map((bot) => botLine(bot, values)).join("\n") || "- none"}`,
+    `Bots (${bots.length}):\n${bots.map((bot) => botLine(bot, values)).join("\n") || "- none"}`,
     `Teams (${groups.length}):\n${
       groups
         .map((group) => {

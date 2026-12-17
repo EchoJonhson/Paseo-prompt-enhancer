@@ -172,6 +172,7 @@ export async function suggestChatTitle({
   const chat = (await paseo.agents.ref(agentId).refresh())?.agent;
   const botId = chat ? await host.botIdForAgent(chat, paseo) : null;
   if (!chat || !botId) throw new Error("Only bot chats can be renamed here.");
+  if ((await host.bot(botId))?.projectBinding) throw new Error("Auto-rename is unavailable for project bots.");
   const excerpt = chatExcerpt(await readTitleMessages(paseo, agentId));
   if (!excerpt) throw new Error("This chat has no messages to title yet.");
   const settings = override ?? (await host.values())?.autoRename ?? DEFAULT_AUTO_RENAME;

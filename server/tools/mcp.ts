@@ -62,7 +62,10 @@ export async function answerMcp(message: JsonRpcRequest, tools: readonly BotTool
   const fail = (code: number, text: string): JsonRpcResponse => ({ jsonrpc: "2.0", id, error: { code, message: text } });
   const offered = async () => {
     const list: BotTool[] = [];
-    for (const tool of tools) if (!tool.available || (await tool.available(caller))) list.push(tool);
+    for (const tool of tools) {
+      if (caller.bot.projectBinding && (tool.name !== "show_card" || !caller.bot.projectBinding.enabled || caller.bot.hostId || caller.bot.archived)) continue;
+      if (!tool.available || (await tool.available(caller))) list.push(tool);
+    }
     return list;
   };
 

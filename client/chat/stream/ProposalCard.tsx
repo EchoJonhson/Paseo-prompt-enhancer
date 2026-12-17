@@ -12,6 +12,7 @@ import { proposalAcceptRpc, proposalDismissRpc, proposalGetRpc, proposalPrepareR
 import { scanSkillText, skillBody } from "../../../shared/skills";
 import { skillQueryKey } from "../../library/SkillPage";
 import { errorText } from "../../native";
+import { isProjectBot } from "../../project-bots";
 import { Alert } from "../../panel/controls";
 import { ui } from "../../typography";
 import { useBotSettings } from "../../useBotSettings";
@@ -63,6 +64,7 @@ export function ProposalCard({ colors, compact, proposalId }: { colors: Colors; 
 
   const values = settings.status === "ready" ? settings.values : null;
   const bot = values?.bots.find((entry) => entry.id === proposal.botId);
+  const projectBot = isProjectBot(bot);
   const view =
     proposal.kind === "skill"
       ? skillView(proposal, bot, !!values?.library?.skills.some((skill) => skill.id === proposal.data.name))
@@ -72,6 +74,7 @@ export function ProposalCard({ colors, compact, proposalId }: { colors: Colors; 
 
   const decide = async (status: ProposalDecision) => {
     if (decisionLock.current) return;
+    if (projectBot && status === "accepted") return;
     decisionLock.current = true;
     setBusy(status === "accepted" ? "save" : "dismiss");
     try {
@@ -106,7 +109,7 @@ export function ProposalCard({ colors, compact, proposalId }: { colors: Colors; 
         <View style={compact ? { gap: 8, marginTop: 4 } : { gap: 8, marginTop: 4, flexDirection: "row", flexWrap: "wrap", alignItems: "center" }}>
           {receipt ? <CardButton colors={colors} label={receipt.status === "accepted" ? t("proposal.finishSaving") : t("proposal.finishDismissal")} icon="RefreshCw" primary busy={!!busy || !values} spinning={!!busy} onPress={() => void decide(receipt.status)} /> : <>
             <CardButton colors={colors} label={t("common.dismiss")} icon="X" busy={!!busy || !values} spinning={busy === "dismiss"} onPress={() => void decide("dismissed")} />
-            <CardButton colors={colors} label={view.action} icon="Check" primary busy={!!busy || !values} spinning={busy === "save"} onPress={() => void decide("accepted")} />
+            {!projectBot ? <CardButton colors={colors} label={view.action} icon="Check" primary busy={!!busy || !values} spinning={busy === "save"} onPress={() => void decide("accepted")} /> : null}
           </>}
         </View>
       </>

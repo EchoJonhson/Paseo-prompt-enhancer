@@ -21,6 +21,9 @@ export async function handoffStatus(host: BotsHost, requesterAgentId: string, ta
   if (!requester || !target) return null;
   const requesterBotId = requester.agent.labels?.[BOT_LABEL];
   if (!requesterBotId || !target.agent.labels?.[BOT_LABEL] || target.agent.labels[ASKED_BY_LABEL] !== requesterBotId) throw new Error("This bot conversation belongs to another request.");
+  if ((await host.bots()).some((bot) => bot.projectBinding && (bot.id === requesterBotId || bot.id === target.agent.labels?.[BOT_LABEL]))) {
+    throw new Error("Project bots cannot participate in handoffs.");
+  }
   const page = await paseo.agents.ref(targetAgentId).timeline.refetch({ direction: "tail", projection: "projected", limit: 80 });
   const reply = lastTurn(page.entries.map((entry) => entry.item as { type: string; text?: unknown; name?: unknown })).reply;
   const agent = target.agent;

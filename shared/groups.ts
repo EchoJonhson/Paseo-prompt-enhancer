@@ -18,7 +18,7 @@ export function teamOf(botId: string, groups: readonly BotGroup[]): BotGroup | n
 
 /** The team's bots that still exist, lead first. */
 export function groupBots(group: BotGroup, bots: readonly Bot[]): { lead: Bot | null; members: Bot[] } {
-  const live = (id: string) => bots.find((bot) => bot.id === id && !bot.archived) ?? null;
+  const live = (id: string) => bots.find((bot) => bot.id === id && !bot.archived && !bot.projectBinding) ?? null;
   const lead = group.leadId ? live(group.leadId) : null;
   const members = group.memberIds.filter((id) => id !== group.leadId).map(live).filter((bot): bot is Bot => bot !== null);
   return { lead, members };

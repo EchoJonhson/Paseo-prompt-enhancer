@@ -17,6 +17,7 @@ export async function startChat(
   bot: Bot,
   input: { prompt: string; title: string; labels: Record<string, string>; metadata?: ChatMetadata; agentId?: string },
 ): Promise<string> {
+  if (bot.projectBinding) throw new Error("Project bots cannot run routines or accept handoffs.");
   const paseo = host.requirePaseo();
   if (bot.hostId) throw new Error(`${bot.name} runs on another host, so its chats can't be started from here.`);
   const library = await host.library();

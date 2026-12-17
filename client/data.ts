@@ -3,9 +3,9 @@ import type { PaseoAgent, PaseoApi } from "./paseo";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
 import { BOT_LABEL } from "../shared/bot";
-import { isBotWorkspace, type BotWorkspaceIdentity } from "../shared/chat";
+import { isBotWorkspace } from "../shared/chat";
 import { paseoToolsState, type PaseoToolsConfig } from "../shared/paseo-tools";
-import { listBotChats, type BotChat } from "./chat-directory";
+import { listBotChats, type BotChat, type BotChatIdentity } from "./chat-directory";
 import { observeChatActivity } from "./chat-activity";
 import { tr } from "./i18n";
 import { surfaceStrings } from "./i18n/surface";
@@ -97,20 +97,25 @@ export function useHostWorkspaces(host: BotHost) {
   });
 }
 
-export function useBotChats(host: BotHost, bot: string | BotWorkspaceIdentity) {
+export function useBotChats(host: BotHost, bot: string | BotChatIdentity) {
   const queryClient = useQueryClient();
   const botId = typeof bot === "string" ? bot : bot.id;
-  const identity: BotWorkspaceIdentity =
+  const projectBinding = typeof bot === "string" ? undefined : bot.projectBinding;
+  const identity: BotChatIdentity =
     typeof bot === "string"
       ? { id: bot, name: "", cwd: null, chatWorkspace: "background" }
-      : { id: bot.id, name: bot.name, cwd: bot.cwd, chatWorkspace: bot.chatWorkspace };
+      : { id: bot.id, name: bot.name, cwd: bot.cwd, chatWorkspace: bot.chatWorkspace, ...(projectBinding ? { projectBinding } : {}) };
+  const enabled = !!host.api && (!projectBinding || (host.isLocal && projectBinding.enabled));
   return useQuery({
     queryKey: ["paseo-bots", "chats", host.key, botId],
-    enabled: !!host.api,
+    enabled,
     // The local host also pushes agent updates (useChatInvalidation), but a host can stop
     // delivering them (#35), so every host is polled as a fallback.
     refetchInterval: 15_000,
     queryFn: async ({ signal }): Promise<BotChat[]> => {
+      if (projectBinding) {
+        return listBotChats(host.api!, botId, signal, host.key, { bot: identity, workspaceIds: [] });
+      }
       let workspaceIds: string[] | undefined;
       if (typeof host.api!.workspaces?.list === "function") {
         try {

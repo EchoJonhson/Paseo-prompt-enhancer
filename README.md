@@ -1,128 +1,123 @@
-<p align="center">
-  <img src="https://raw.githubusercontent.com/oliexe/paseo-bots/main/assets/promo/01-crew.png" width="900" alt="A crew of five bots inside Paseo">
-</p>
+<div align="center">
 
-# paseo-bots
+# ◇ Paseo Prompt Enhancer
 
-Personal bots for [Paseo](https://paseo.sh). Give each bot instructions, a model, memory, skills and tools, then chat with it in Bots or let it run routines. New chats use background workspaces to keep them separate from the coding sidebar. Bots runs in the standard Paseo app; no custom build or host patch is required.
+**在发送前，把一句模糊的想法整理成能验收的需求。**
 
-## Core Features
+A full Paseo Bots fork that helps you clarify, preview and refine prompts before sending.
 
-| Feature | Description |
-| --- | --- |
-| **Bots** | Instructions, provider and model, host, approval mode and an avatar. Start blank or from a role such as Email triage or Researcher, or ask a bot to set them up. |
-| **Memory** | Each bot keeps a `MEMORY.md` it updates as it learns, and a daily log of its chats. |
-| **Routines** | Cron schedules with time zones, fixed intervals, one-time runs and local webhooks. Manage run history, pause schedules and stop active runs. |
-| **Teams** | Put bots on a team with a Chief of Staff, who takes your requests and hands parts to the others. Each team gets a tab and a pixel-art logo. |
-| **Skills & Tools** | One library of skills and MCP servers, switched on per bot. Import skills from GitHub and MCP servers from Claude Code, Claude Desktop or Cursor. |
-| **Learning** | Send `/learn` after a task and the bot writes it up as a skill. |
-| **Connected apps** | Apps such as Gmail, Slack and Notion from [Composio's](https://composio.dev) catalog, with several named accounts per app. |
-| **Paseo tools** | Bots can start other agents, open workspaces, set up schedules and use the browser. |
-| **Interactive chat** | Review editable drafts, answer forms, select options and confirm actions in the conversation. Completed tool steps collapse together; search results have source cards. |
-| **Conversations** | Threads beneath each bot, pinned chats, saved messages, search and device-local reply drafts. Handoff cards link to another bot's conversation. |
-| **Avatars** | Built-in Blob, Sprout, Gem, Jelly, Visor, Patch, Pixel, Modern and Orbital generators with a seed and palette, plus custom image uploads. New bots start as blobs. No image service or API key is needed. |
-| **Quick access** | A Bots entry in Paseo's sidebar, plus a row with avatar and status for each bot you pin there. Search and pin bots inside Bots, and manage routines from Bot list options. |
-| **Notifications** | A Paseo notification when a reply finishes in a chat you aren't reading, per bot: for chats, for chats and routines, or off. Opening a chat clears its dot. |
-| **Generative UI** | ```` ```ui ```` cards from the [genui](https://github.com/anh-chu/paseo-plugin-genui) plugin render in bot chats, and their buttons reply to the bot. |
-| **Languages** | The UI follows Paseo's app language; Simplified Chinese is included. |
+[示例 · Demo](#示例) · [安装 · Install](#本地安装) · [项目 · Setup](#开启项目) · [隐私 · Privacy](#隐私边界) · [回滚 · Rollback](docs/backup-and-rollback.md) · [开发 · Dev](#开发与测试)
 
-## Screenshots
+</div>
 
-| | |
-| --- | --- |
-| ![Everything a bot needs](https://raw.githubusercontent.com/oliexe/paseo-bots/main/assets/promo/02-features.png) | ![Pin bots to the sidebar](https://raw.githubusercontent.com/oliexe/paseo-bots/main/assets/promo/03-sidebar.png) |
-| ![Bot settings](https://raw.githubusercontent.com/oliexe/paseo-bots/main/assets/promo/04-settings.png) | ![Ask once, get the whole picture](https://raw.githubusercontent.com/oliexe/paseo-bots/main/assets/promo/05-brief.png) |
-| ![Answers with sources](https://raw.githubusercontent.com/oliexe/paseo-bots/main/assets/promo/06-research.png) | ![Live cards](https://raw.githubusercontent.com/oliexe/paseo-bots/main/assets/promo/07-cards.png) |
-| ![Skills and tools](https://raw.githubusercontent.com/oliexe/paseo-bots/main/assets/promo/08-skills.png) | ![Teams with a Chief of Staff](https://raw.githubusercontent.com/oliexe/paseo-bots/main/assets/promo/09-team.png) |
-| ![Bots propose, you approve](https://raw.githubusercontent.com/oliexe/paseo-bots/main/assets/promo/10-approve.png) | ![Routines](https://raw.githubusercontent.com/oliexe/paseo-bots/main/assets/promo/11-routines.png) |
-| ![Every chat at a glance](https://raw.githubusercontent.com/oliexe/paseo-bots/main/assets/promo/12-chats.png) | ![Over 2,000 connected apps](https://raw.githubusercontent.com/oliexe/paseo-bots/main/assets/promo/13-apps.png) |
+在 Paseo 或 Bots 输入框写下草稿，点 **◇**。可以直接改写，也可以先回答关键问题。**采纳只替换草稿，发送由你决定。**
 
-## Install
+> [!IMPORTANT]
+> 这是包含 Bots 原有聊天、记忆、团队、例行任务、技能和工具的完整扩展版。沿用插件 ID `paseo-bots`，同一主机只能配置一份。已安装 Bots 的用户请先看[备份与回滚](docs/backup-and-rollback.md)。上游 npm 包不包含本仓库的扩展。
 
-Requires Paseo **0.18.0 or later** on the host and connected clients, with plugins enabled and an agent provider configured. Install a published release with:
+## 示例
+
+下面用一次「智能」优化演示交互，文案为示意，模型实际回答会有差异。
+
+| 步骤 | 你会看到什么 |
+| :--- | :--- |
+| **01　输入** | 帮我给订单列表加个导出。 |
+| **02　澄清** | 导出哪些订单？　**当前页** / **全部筛选结果** / **勾选项** |
+| **03　补充** | 选「全部筛选结果」。导出 CSV，只要订单号、下单时间和实付金额，别改列表。 |
+| **04　预览** | 在订单列表增加 CSV 导出。沿用当前筛选条件，包含所有匹配订单，跨页也要导出。只保留订单号、下单时间和实付金额三列。保持列表现有的展示和分页行为。验收时，筛选出 37 条、每页显示 20 条，导出的文件应有 37 行数据，且不含筛选范围外的订单。 |
+
+预览可以直接编辑、复制、重新生成或继续完善。不想回答时可点 **跳过并生成**，留意「待确认草案」。优化期间若改过原文，采纳前会再次确认。采纳后、继续编辑前可以 **撤销**。取消或生成失败时保留原稿。
+
+## 选哪个模式
+
+| 模式 | 什么时候用 | 如何处理 |
+| :--- | :--- | :--- |
+| **快速 · Quick** | 目标明确，只想把话说清楚 | 直接给出结果，不追问，不取工作区文件、历史或联网资料。 |
+| **智能 · Smart**（默认） | 不确定还缺哪些信息 | 遇到影响结果的歧义才追问，复杂需求可转入深度讨论。 |
+| **深度 · Deep** | 范围、约束和验收标准要分几次确认 | 在独立面板逐轮补充，可随时选择「直接生成预览」。 |
+
+三种模式都需要模型服务。信息已足够时可能返回「无需改写」。快速模式仍会发送本次输入和已有的优化问答。
+
+### 找到正确的入口
+
+- **Paseo 官方输入框**　已有 Agent 对话优先点输入框上方的 **◇ 胶囊**。工具栏按钮只有在能唯一匹配当前输入框时才使用项目上下文。新草稿、分屏归属不明时，请看面板提示。
+- **Bots 普通聊天**　点输入框工具栏的 **◇**。完整模式要求本地主机上的当前对话能关联到已启用的工作区。远程 Bot、未关联项目或项目未开启时，需要主动选择「纯文字快速优化」。
+- **项目需求架构师**　适合单独聊清需求，再把结果复制到目标对话。每个工作区按需创建并复用独立助手，这类聊天隐藏 ◇，避免重复优化。
+
+## 本地安装
+
+在运行 Paseo daemon 的主机上操作。示例适用于 macOS / Linux 的 Bash 或 Zsh。需要 Git、Node.js 和 npm，建议使用与 CI 一致的 Node.js 24。插件清单要求 Paseo ≥ 0.18.0，官方输入框入口还依赖客户端提供对应插件接口。本地核对使用 Paseo CLI 0.21.5。
+
+**1. 确认主机，下载本仓库。** 在 Paseo 设置中启用插件。安装前请审查来源，Paseo 插件能以主机用户权限运行代码。
 
 ```bash
-paseo plugin install npm:@oliexe/paseo-bots
+paseo --version
+paseo daemon status
+paseo plugin ls
+git clone --branch main https://github.com/EchoJonhson/Paseo-prompt-enhancer.git
+cd Paseo-prompt-enhancer
+npm ci
+git rev-parse HEAD
 ```
 
-Or paste `npm:@oliexe/paseo-bots` into **Settings → Plugins → Plugin source** in Paseo. To update an npm installation, run `paseo plugin update paseo-bots`.
-
-To run the current repository version, install a local checkout on the Paseo host:
+**2. 仅首次安装时执行。** 若列表中已有 `paseo-bots`，跳到[备份与回滚](docs/backup-and-rollback.md)。目录安装直接引用当前路径，请保留该目录和依赖。
 
 ```bash
-git clone https://github.com/oliexe/paseo-bots.git
-cd paseo-bots
-npm ci
-paseo plugin install "$PWD"
+paseo plugin install "$PWD" --id paseo-bots
+paseo plugin ls paseo-bots
+paseo plugin logs paseo-bots
 ```
 
-For an existing checkout, pull changes, run `npm ci`, then `paseo plugin reload paseo-bots`. Installations are per host; choose that host in Paseo when opening Bots.
+确认状态为 `running` 且来源指向刚克隆的目录。重新打开客户端中的会话。若只更新了同一目录的代码，先备份，在没有活动任务时运行 `npm ci` 和 `paseo plugin reload paseo-bots`。
 
-You can use Bots through Paseo's desktop, browser or mobile client, including when the Paseo host runs on another machine. Separately, a bot's **Host** setting can send its chats to another machine. That target does not receive this installation's memory, skills, connected apps or bot tools, so handoffs and `/learn` are unavailable there. File uploads also require the bot to run on the host selected for Bots; images and text attachments work with other targets. For all features on another machine, install Bots there and select that installation in Paseo.
+**3. 选择一个可用的 CLI。** 用运行 daemon 的同一系统账户检查登录，并确保 daemon 的 PATH 能找到所选程序。只需登录你要使用的那一个。
 
-## Usage
+| 提供商 | 检查 | 未登录时执行 |
+| :--- | :--- | :--- |
+| Claude Code | `claude auth status` | `claude auth login` |
+| Codex | `codex login status` | `codex login` |
 
-### Getting started
+在 Paseo 中启用对应提供商。◇ 使用需求架构师模板所选的提供商、模型和思考强度，可能与当前聊天不同。认证失败会提示处理，不会自动切换提供商。不要把令牌写进项目或贴到问题报告中。
 
-1. Open **Bots** in Paseo's sidebar and press **New bot**: start blank, from a role, from a preset, or import a bot or team file.
-2. Press **+** beside a bot to start a chat. Chats live in a background workspace; **Open in Paseo** shows one in Paseo's workspace view.
-3. Open a bot's settings from the panel button in a chat: **Identity** (name, picture, voice), **Soul** (instructions), **Model** and **Permissions**.
+## 开启项目
 
-You can also ask a bot to do the setup, for example "Create a research team of three bots". It shows the changes on a card, and nothing changes until you press **Apply changes**.
+1. 在 Paseo 命令中心搜索 **项目需求架构师设置**。在「全局模板」选择 Claude 或 Codex，模型可留空使用提供商默认值，点 **保存模板**。同一主机上已启用的项目共享模板，修改会影响它们。
+2. 在「项目管理」中开启指定项目。新项目默认关闭。展开项目后，点工作区旁的 **打开** 可进入独立的需求架构师聊天，也可在当前工作区用命令 **打开项目需求架构师**。
+3. 在 **设置 → 插件 → Bots → 提示词优化** 检查总开关和默认模式。按需读取历史和联网核实默认开启，可分别关闭。
+4. 回到普通 Agent 输入框，输入示例并点 ◇。看到「已连接项目」后再使用智能或深度。若只想处理文字，可在未关联项目时明确选择 **纯文字快速优化**。
 
-### Chats
+## 隐私边界
 
-- Pin bots and chats, search bots, save messages, and use **Find in chat**.
-- Bots can ask you things with cards: confirmations, choices, forms and editable drafts.
-- **Show in Paseo sidebar** gives a bot its own sidebar row with live status.
-- **Auto-rename** in a chat's menu shows the active model and titles the chat from its messages using a Paseo provider or a local Claude Code, Codex or Gemini CLI (configured under **Settings → Plugins → Bots**, **Bot list options → Auto-rename settings**, or inline inside **Rename**). In **Rename**, **Auto-summarize** fills in a suggestion you can edit first, and lets you switch the summary model for **Use once** or **Save as default**.
-- **Chats → Notify me** sends a notification when a reply lands in a chat you aren't reading.
-- Unsent replies are kept per device. **Stop agent** interrupts a bot without losing the chat.
+**本地 CLI 会把请求交给配置的模型服务。** 原稿、补充回答、模板和选取的上下文都可能进入模型请求。请先移除密钥、个人信息和不允许外发的内容。关闭联网核实仍会调用模型。
 
-### Memory
+| ◇ 可以参考什么 | 范围与限制 |
+| :--- | :--- |
+| 工作区 | 服务端复核项目、工作区与传入的 Agent 归属。智能和深度只取当前工作区根目录 `README.md`、`AGENTS.md` 的有限摘录，以及至多 3 个已审核且内容校验通过的模板技能说明。 |
+| 历史 | 允许读取且原稿提到前文时，最多选取当前对话最近 4 条符合条件的消息摘录。附件保留在输入框，优化请求不上传附件内容。 |
+| 公开资料 | 仅对版本或兼容性问题，用预设包名查询 npm 注册表，如 React、Vite、TypeScript。查询地址不包含草稿或项目路径。没有通用网页搜索或任意链接抓取。 |
+| 执行能力 | ◇ 在临时目录调用 CLI。Claude 禁用工具。Codex 请求只读沙箱、禁止审批并尝试关闭工具，尚未验证能否完全隔离所有工具。仅支持内置 Claude、Codex 路径，CLI 必须支持所需隔离参数。自定义提供商及 Claude 的 Bedrock、Vertex、Foundry 环境不适用。 |
 
-Each bot keeps a `MEMORY.md` that it updates as it learns ("Remember that I prefer short answers"), plus a daily log of its chats. Edit both, and undo changes, under **Memory** in the bot's settings.
+以上限制针对 **◇ 优化请求**。需求架构师聊天使用独立的 Agent 流程，普通 Bots 还可按配置使用工具、记忆和例行任务。请分别审查权限。若 CLI 参数不兼容，请更新 CLI。单次优化约 50 秒超时，失败后可以缩短输入再试。
 
-### Routines
+## 备份与回滚
 
-Under **Routines** in a bot's settings, press **New routine** and give it a prompt and a schedule: a preset, a cron expression, an interval, once, or a webhook. Each run gets its own chat; **Post results to** collects them in one place. **Bot list options → Manage routines** shows every routine with run history, pause and stop.
+同 ID 安装无法直接覆盖。请等活动任务结束，保留旧版来源和目录，并将数据与设置备份到仓库外。确认备份可用后再切换。
 
-Routines run on the Paseo host while the daemon is up, and need the `paseo` CLI on its `PATH`. Webhooks accept `POST` from that computer only.
+[查看备份、切换及回滚步骤](docs/backup-and-rollback.md)
 
-### Teams
-
-Open **Team map → New team**, choose its members and a **Lead** (its Chief of Staff), and send your requests to the lead, who hands work to the others. **Permissions → Contact other bots** controls whether a bot may ask others for help. **Team map → Team file** imports and exports bots and teams.
-
-### Skills, tools and apps
-
-Open **Skills & Tools** at the bottom of the bot list, then switch items on for each bot under its **Skills** and **Access** settings.
-
-- **Skills**: import from GitHub or write your own. Send `/learn` after a task and the bot writes what worked up as a skill.
-- **MCP servers**: add one, or import from Claude Code, Claude Desktop or Cursor. Remote servers support OAuth.
-- **Connected apps**: sign in to [Composio](https://composio.dev) and connect Gmail, Slack, Notion and 2,000 more. Bots can have several named accounts per app, or be limited to read-only or chosen tools. Your credentials stay on the host.
-- **Paseo tools**: bots can start agents, open workspaces and terminals, set up schedules and use the browser.
-
-### Avatars
-
-New bots start as a **Blob**. Under **Identity → Picture**, choose another style (Sprout, Gem, Jelly, Visor, Patch, Pixel, Modern or Orbital), pin a colour, press **New face** for another look, or use your own image.
-
-## Development
+## 开发与测试
 
 ```bash
 npm ci
-npm test
 npm run typecheck
-paseo plugin reload paseo-bots
+npm test
+npm run check:release
 ```
 
-The reload command applies changes to a local checkout already installed on that host. `paseo plugin ls` shows its status; `paseo plugin logs paseo-bots` shows startup and runtime errors. Source changes do not require restarting the Paseo daemon.
+- 入口见 [客户端](index.client.tsx) 和 [服务端](index.server.ts)。[面板与草稿状态](client/enhance/) 处理预览、取消和撤销，[优化服务](server/enhance.ts) 组装上下文并调用 CLI，[项目绑定](server/project-bots.ts) 校验工作区归属。
+- [界面测试](tests/enhance-ui.test.tsx) 和 [服务端测试](tests/enhance-server.test.ts) 覆盖关键交互。发布检查执行 npm 打包预检，核对版本和资源，不发布 npm 包。
+- 本分支保留上游包名及版本元数据。识别扩展版请检查安装来源和 Git 提交。GitHub Actions 的发布任务仅在上游仓库运行。
 
-## Releases
+## 致谢与许可
 
-Releases are automated with [Release Please](https://github.com/googleapis/release-please) and npm trusted publishing. Nobody bumps versions or edits `CHANGELOG.md` by hand.
-
-1. Write commit messages (or squash-merge PR titles) as conventional commits. `feat:` raises the minor version while the plugin is below 1.0, `fix:` and `perf:` raise the patch, and `feat!:` or a `BREAKING CHANGE:` footer marks a breaking change. `docs:` shows in the changelog without a release of its own; `chore:`, `test:`, `ci:` and `refactor:` are left out.
-2. Each push to `main` updates an open **chore: release x.y.z** pull request. It bumps `package.json`, `npm-shrinkwrap.json` and `shared/version.ts`, and adds the new section to `CHANGELOG.md`.
-3. Merging that pull request tags `vx.y.z`, creates the GitHub release, runs the typecheck, tests and `npm run check:release`, and publishes `@oliexe/paseo-bots` to npm with provenance. The registry picks up the new version on its next sync.
-
-`npm run check:release` checks what the registry needs: versions in step, the icon and screenshots present and packed, and overviews without install commands or em dashes. CI runs it on every pull request.
+基于 Ondrej Rehacek 的 [oliexe/paseo-bots v0.6.0](https://github.com/oliexe/paseo-bots/tree/v0.6.0) 扩展，感谢上游提供完整的 Bots 实现与界面资源。沿用 [MIT 许可证](LICENSE)，保留原作者版权声明。原有 Bots 功能介绍见[中文概览](OVERVIEW.zh-CN.md)和 [English overview](OVERVIEW.md)。

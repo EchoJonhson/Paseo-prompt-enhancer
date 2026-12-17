@@ -12,6 +12,7 @@ import { errorText, nativeTokens } from "../native";
 import { SlideOver } from "../ui/Columns";
 import { useMenu } from "../ui/Menu";
 import { useStrings } from "../i18n";
+import { isProjectBot } from "../project-bots";
 import { libraryStrings } from "../i18n/library";
 import { AppPage } from "./AppPage";
 import { useAppsAccounts, useAppsCatalog, useAppsInvalidate, useAppsStatus } from "./apps";
@@ -87,7 +88,7 @@ export function LibraryView({ colors, layout, values, commit, target, onTarget: 
   }, [appAccounts.data, pending]);
 
   const library = values.library ?? EMPTY_LIBRARY;
-  const bots = values.bots;
+  const bots = values.bots.filter((bot) => !isProjectBot(bot));
 
   // ------------------------------------------------------------ actions
 

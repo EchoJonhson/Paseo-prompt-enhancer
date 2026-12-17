@@ -77,6 +77,7 @@ export function updateSkill(library: Library, id: string, patch: Partial<Library
 
 /** Switches a library item on or off for one bot. */
 export function setBotUses(bot: Bot, kind: LibraryKind, id: string, on: boolean): Bot {
+  if (bot.projectBinding) return bot;
   const key = kind === "skill" ? "skillIds" : "mcpServerIds";
   const current = bot[key];
   const next = on ? (current.includes(id) ? current : [...current, id]) : current.filter((entry) => entry !== id);

@@ -17,7 +17,7 @@ export const listBots = defineTool({
   description: "List the other bots on this Paseo host: id, name, what each does. Use it before asking another bot for help.",
   input: z.object({}),
   async run(_args, { bot, host }) {
-    const others = (await host.bots()).filter((entry) => entry.id !== bot.id && !entry.archived);
+    const others = (await host.bots()).filter((entry) => entry.id !== bot.id && !entry.archived && !entry.projectBinding);
     if (others.length === 0) return "There are no other bots.";
     return others
       .map((entry) => {
@@ -88,11 +88,13 @@ interface ChatState {
   reply: string;
 }
 
-async function readChat(paseo: PaseoApi, chatId: string, callerBotId?: string): Promise<ChatState & { labels: Record<string, string>; metadata?: Readonly<Record<string, unknown>> }> {
+async function readChat(paseo: PaseoApi, chatId: string, host: BotsHost, callerBotId?: string): Promise<ChatState & { labels: Record<string, string>; metadata?: Readonly<Record<string, unknown>> }> {
   const snapshot = await paseo.agents.ref(chatId).refresh().catch(() => null);
   const agent = snapshot?.agent;
   if (!agent) throw new Error("There's no chat with that id.");
   if (callerBotId && agent.labels?.[BOT_LABEL] !== callerBotId && agent.labels?.[ASKED_BY_LABEL] !== callerBotId) throw new Error("You can only check your own chats and ones you started with ask_bot.");
+  const owner = agent.labels?.[BOT_LABEL];
+  if (owner && owner !== callerBotId && (await host.bot(owner))?.projectBinding) throw new Error("A project chat cannot be shared with other bots.");
   const page = await paseo.agents.ref(chatId).timeline.refetch({ direction: "tail", projection: "projected", limit: 80 });
   const busy = agent.status === "running" || agent.status === "initializing";
   return {
@@ -120,7 +122,7 @@ function describeChat(chat: ChatState, who: string, chatId: string): string {
 
 /** Bots answering another bot don't ask further, so requests can't loop. */
 async function mayAsk({ bot, agentId, host }: ToolCaller): Promise<boolean> {
-  if (bot.contactBots === "off") return false;
+  if (bot.projectBinding || bot.contactBots === "off") return false;
   const chat = await host.chatOf(agentId);
   return !chat?.labels[ASKED_BY_LABEL];
 }
@@ -139,7 +141,7 @@ export const askBot = defineTool({
   available: mayAsk,
   async run({ bot: wanted, message, chat_id: existingChatId, wait = true, notify = true }, caller) {
     const { bot, host, relay } = caller;
-    const others = (await host.bots()).filter((entry) => entry.id !== bot.id && !entry.archived);
+    const others = (await host.bots()).filter((entry) => entry.id !== bot.id && !entry.archived && !entry.projectBinding);
     const key = wanted.trim().toLowerCase();
     const exact = others.find((entry) => entry.id === wanted.trim());
     const named = others.filter((entry) => entry.name.trim().toLowerCase() === key);
@@ -162,7 +164,7 @@ export const askBot = defineTool({
     if (!wait) return `Asked ${target.name} in chat ${chatId}. Use check_chat with that id for the answer.`;
     await paseo.agents.ref(chatId).waitForFinish(ASK_WAIT_MS).catch(() => null);
     try {
-      const chat = await readChat(paseo, chatId);
+      const chat = await readChat(paseo, chatId, host);
       if (notify && (chat.state === "idle" || chat.state === "error")) {
         const alsoDismissLegacyLabel = !existingChatId && chat.metadata?.[HANDOFF_REQUEST_METADATA] === undefined;
         await dismissInlineHandoff(host, paseo, chatId, target.id, request, alsoDismissLegacyLabel);
@@ -185,12 +187,12 @@ export const checkChat = defineTool({
   }),
   async run({ chat_id: chatId, wait = false }, { bot, host }) {
     const paseo = host.requirePaseo();
-    let chat = await readChat(paseo, chatId.trim(), bot.id);
+    let chat = await readChat(paseo, chatId.trim(), host, bot.id);
     const owner = chat.labels[BOT_LABEL];
     if (owner !== bot.id && chat.labels[ASKED_BY_LABEL] !== bot.id) throw new Error("You can only check your own chats and ones you started with ask_bot.");
     if (wait && chat.state === "running") {
       await paseo.agents.ref(chatId.trim()).waitForFinish(ASK_WAIT_MS).catch(() => null);
-      chat = await readChat(paseo, chatId.trim(), bot.id);
+      chat = await readChat(paseo, chatId.trim(), host, bot.id);
     }
     const who = owner === bot.id ? "You" : ((await host.bot(owner ?? ""))?.name ?? "The other bot");
     return `"${chat.title}": ${describeChat(chat, who, chatId.trim())}`;

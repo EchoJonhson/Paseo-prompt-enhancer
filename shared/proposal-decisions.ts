@@ -13,6 +13,7 @@ export interface PreparedProposalDecision {
 /** The decision and its settings changes share one compare-and-swap write. */
 export function applyProposalDecision(current: BotSettingsValues, prepared: PreparedProposalDecision, status: ProposalDecision, now = new Date().toISOString()): BotSettingsValues {
   const { proposal, skill } = prepared;
+  if (current.bots.some((bot) => bot.id === proposal.botId && bot.projectBinding)) throw new Error("Project bots cannot propose setup changes.");
   const receipts = current.proposalDecisions ?? [];
   const existing = receipts.find((entry) => entry.id === proposal.id);
   if (existing) {

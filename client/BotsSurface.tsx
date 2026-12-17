@@ -14,17 +14,21 @@ import { autoRenameModelLabel, displayTitle, startBotChat, syncBotWorkspaceTitle
 import { moveKey } from "../shared/sidebar";
 import { chatTranscript } from "../shared/transcript";
 import { chatRenameRpc, chatSuggestTitleRpc, ensureBotHomeRpc, MAX_CHAT_TITLE_CHARS, mountRpc, exportBotRpc, importBotRpc, importTeamRpc, systemPromptRpc } from "../shared/rpc";
+import { projectOpenRpc } from "../shared/project-bots";
 import { botFromPreset, newBot } from "../shared/templates";
 import { AvatarTheme } from "./Avatar";
-import { AutoRenameDialog, botMenuEntries, chatMenuEntries, ExportDialog, NewBotDialog, RenameDialog } from "./BotDialogs";
+import { AutoRenameDialog, botMenuEntries, chatMenuEntries, ExportDialog, NewBotDialog, projectBotMenuEntries, RenameDialog } from "./BotDialogs";
 import { BotSidebar, type ChatMenuContext, type MenuSource, type Selection } from "./BotSidebar";
 import { ChatPane, type OutgoingMessage } from "./ChatPane";
+import { ProjectBotsView } from "./ProjectBotsView";
 import { playAudioDataUrl } from "./plugin-client";
 import { useBotHost, useChatInvalidation, useHostResolver, useProviders, type LocalHost } from "./data";
 import { takeIntent } from "./intent";
 import { LibraryView } from "./library/LibraryView";
 import { LibraryNavigation, type LibraryTarget } from "./navigation";
-import { chatScreen, chatSelectionKey, libraryScreen as libraryRoute, libraryTarget, startedChat, rememberStartedChat, claimAutomaticChat, retryAutomaticChat, parentScreen, teamMapScreen, hasNavigated, type BotScreen } from "./screen-navigation";
+import { chatScreen, chatSelectionKey, libraryScreen as libraryRoute, libraryTarget, startedChat, rememberStartedChat, claimAutomaticChat, retryAutomaticChat, parentScreen, projectsScreen, teamMapScreen, hasNavigated, type BotScreen } from "./screen-navigation";
+import { enabledProjectBotsOnly, isDisabledProjectBot, isProjectBot, isProjectBotChatAllowed, PROJECT_CHAT_METADATA, PROJECT_STATE_QUERY_KEY, regularBotsOnly, reloadSettingsUntilBot, type ProjectSummary, type ProjectWorkspaceSummary } from "./project-bots";
+import { Button } from "./panel/controls";
 import { Splash } from "./Splash";
 import { useStrings } from "./i18n";
 import { surfaceStrings } from "./i18n/surface";
@@ -102,6 +106,7 @@ function BotsSurfaceContent({ theme, layout, host, navigation, params, screen = 
   const exportBot = useRpc(exportBotRpc);
   const importBot = useRpc(importBotRpc);
   const importTeam = useRpc(importTeamRpc);
+  const openProjectBot = useRpc(projectOpenRpc);
 
   const routed = layout.compact && !!openScreen;
   /** Paseo's header can't lead up from here: it shows Close on wider surfaces, and a restored page has no Back history. */
@@ -117,6 +122,13 @@ function BotsSurfaceContent({ theme, layout, host, navigation, params, screen = 
   const [creating, setCreating] = useState(false);
   /** The team map replaces the chat pane while open. */
   const [teamMap, setTeamMap] = useState(screen === "bot-teams");
+  /** Prompt Architect global template and per-project workspace management. */
+  const [projectsView, setProjectsView] = useState<{ projectId?: string; notice?: string } | null>(() =>
+    screen === "bot-projects" ? { projectId: params.projectId || undefined, notice: params.notice || undefined } : null,
+  );
+  const [awaitingProjectBot, setAwaitingProjectBot] = useState<string | null>(() =>
+    params.projectOpen === "1" && params.botId ? params.botId : null,
+  );
   const [editingTeam, setEditingTeam] = useState<BotGroup | "new" | null>(null);
   const [teamFile, setTeamFile] = useState(false);
   /** Skills & Tools replaces the bot list and chat while open; `target` is its page (null: the list, on compact). */
@@ -129,7 +141,25 @@ function BotsSurfaceContent({ theme, layout, host, navigation, params, screen = 
     setSelection(initialSelection());
     setPanel(initialPanel());
     setTeamMap(screen === "bot-teams");
+    setProjectsView(screen === "bot-projects" ? { projectId: params.projectId || undefined, notice: params.notice || undefined } : null);
     setLibraryView(screen === "bot-library" || screen === "bot-library-item" ? { target: libraryTarget(params) } : null);
+  }, [routeKey]);
+  useEffect(() => {
+    if (params.projectOpen !== "1" || !params.botId) {
+      setAwaitingProjectBot(null);
+      return;
+    }
+    let cancelled = false;
+    const targetId = params.botId;
+    setAwaitingProjectBot(targetId);
+    void reloadSettingsUntilBot(latest, targetId)
+      .catch(() => null)
+      .finally(() => {
+        if (!cancelled) setAwaitingProjectBot((current) => (current === targetId ? null : current));
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [routeKey]);
   const [renaming, setRenaming] = useState<Bot | null>(null);
   const [renamingChat, setRenamingChat] = useState<{ bot: Bot; chat: PaseoAgent } | null>(null);
@@ -165,6 +195,7 @@ function BotsSurfaceContent({ theme, layout, host, navigation, params, screen = 
     const ok = await commit((values) => {
       let history = values.history;
       const bots = values.bots.map((bot) => {
+        if (isProjectBot(bot)) return bot;
         const draft = pending[bot.id];
         if (!draft) return bot;
         history = pushHistory(history, bot);
@@ -183,7 +214,7 @@ function BotsSurfaceContent({ theme, layout, host, navigation, params, screen = 
   const patchBot = (botId: string, patch: Partial<Bot>) => {
     const current = draftsRef.current;
     const base = current[botId]?.base ?? (latest.current.status === "ready" ? latest.current.values.bots.find((bot) => bot.id === botId) : undefined);
-    if (!base) return;
+    if (!base || isProjectBot(base)) return;
     const next = { ...current, [botId]: { base, patch: { ...current[botId]?.patch, ...patch, updatedAt: new Date().toISOString() } } };
     draftsRef.current = next;
     setDrafts(next);
@@ -206,6 +237,8 @@ function BotsSurfaceContent({ theme, layout, host, navigation, params, screen = 
 
   /** Applies a patch to the saved bot and to any unsaved draft of it, so autosave can't undo it. */
   const updateBot = (botId: string, patch: Partial<Bot>, recordHistory = false) => {
+    const existing = latest.current.status === "ready" ? latest.current.values.bots.find((entry) => entry.id === botId) : undefined;
+    if (isProjectBot(existing)) return Promise.resolve(false);
     const current = draftsRef.current;
     if (current[botId]) {
       const next = { ...current, [botId]: { ...current[botId], patch: { ...current[botId].patch, ...patch } } };
@@ -214,7 +247,7 @@ function BotsSurfaceContent({ theme, layout, host, navigation, params, screen = 
     }
     return commit((values) => {
       const previous = values.bots.find((entry) => entry.id === botId);
-      if (!previous) return values;
+      if (!previous || isProjectBot(previous)) return values;
       return {
         ...values,
         bots: values.bots.map((entry) => (entry.id === botId ? { ...entry, ...patch, updatedAt: new Date().toISOString() } : entry)),
@@ -239,8 +272,8 @@ function BotsSurfaceContent({ theme, layout, host, navigation, params, screen = 
   // the settings list, then the settings, Skills & Tools (page, then list), and on phones the
   // team map or a chat back to the bot list. Android's Back and the phone swipes use it; with
   // nothing left to step back from, Back leaves the plugin.
-  const back = useRef({ panel, compact: layout.compact, selection, teamMap, libraryView });
-  back.current = { panel, compact: layout.compact, selection, teamMap, libraryView };
+  const back = useRef({ panel, compact: layout.compact, selection, teamMap, projectsView, libraryView });
+  back.current = { panel, compact: layout.compact, selection, teamMap, projectsView, libraryView };
   const goBack = (): boolean => {
     const state = back.current;
     if (state.libraryView) {
@@ -252,6 +285,10 @@ function BotsSurfaceContent({ theme, layout, host, navigation, params, screen = 
       return true;
     }
     if (!state.compact) return false;
+    if (state.projectsView) {
+      setProjectsView(null);
+      return true;
+    }
     if (state.teamMap) {
       setTeamMap(false);
       return true;
@@ -294,27 +331,40 @@ function BotsSurfaceContent({ theme, layout, host, navigation, params, screen = 
   }
 
   const listUi = uiOverride ?? settings.values.ui ?? DEFAULT_BOT_LIST_UI;
+  const allBots = settings.values.bots.map((bot) => !isProjectBot(bot) && drafts[bot.id] ? mergeBotEdit(bot, drafts[bot.id]!) : bot);
+  const regularBots = regularBotsOnly(allBots);
+  const enabledProjectBots = enabledProjectBotsOnly(allBots);
+  const library = settings.values.library ?? EMPTY_LIBRARY;
+  const groups = settings.values.groups ?? [];
+  const listed = regularBots
+    .filter((bot) => listUi.showArchived || !bot.archived)
+    .sort((a, b) => Number(b.pinned) - Number(a.pinned));
+  const selectedBot = selection ? allBots.find((bot) => bot.id === selection.botId) : undefined;
   const columns = fitColumns(
     surfaceWidth || 1600,
     dragWidths.list ?? listUi.listWidth,
-    panel.open && selection ? (dragWidths.panel ?? listUi.panelWidth) : null,
+    panel.open && selectedBot && !isProjectBot(selectedBot) ? (dragWidths.panel ?? listUi.panelWidth) : null,
   );
   const commitWidth = (key: "listWidth" | "panelWidth", width: number) => {
     setDragWidths({});
     updateUi((current) => ({ ...current, [key]: Math.round(width) }));
   };
-  const allBots = settings.values.bots.map((bot) => drafts[bot.id] ? mergeBotEdit(bot, drafts[bot.id]!) : bot);
-  const library = settings.values.library ?? EMPTY_LIBRARY;
-  const groups = settings.values.groups ?? [];
-  const listed = allBots
-    .filter((bot) => listUi.showArchived || !bot.archived)
-    .sort((a, b) => Number(b.pinned) - Number(a.pinned));
-  const selectedBot = selection ? allBots.find((bot) => bot.id === selection.botId) : undefined;
-  const archivedCount = allBots.filter((bot) => bot.archived).length;
+  const archivedCount = regularBots.filter((bot) => bot.archived).length;
   const tabs = teamTabs(groups, listed);
   const openTab = tabs.find((tab) => tab.id === listUi.tab) ?? tabs[0] ?? null;
 
   // ------------------------------------------------------------ actions
+
+  const openProjects = (options?: { projectId?: string; notice?: string }) => {
+    void flush();
+    if (routed) {
+      openScreen!(projectsScreen(options));
+      return;
+    }
+    setTeamMap(false);
+    setPanel({ open: false, section: null });
+    setProjectsView(options ?? {});
+  };
 
   /** Paseo's header names the chat on phones; the pane's toolbar names the bot. */
   const chatHeaderTitle = (next: Selection): string => {
@@ -327,21 +377,44 @@ function BotsSurfaceContent({ theme, layout, host, navigation, params, screen = 
 
   /** Opens a chat, showing its bot in the list: expanded, and its team's tab open. */
   const select = (next: Selection, nextPanel = panel) => {
-    const bot = allBots.find((entry) => entry.id === next.botId);
-    const tab = openTab && tabOf(next.botId, groups) !== openTab.id ? tabOf(next.botId, groups) : null;
+    const bot = allBots.find((entry) => entry.id === next.botId)
+      ?? (latest.current.status === "ready" ? latest.current.values.bots.find((entry) => entry.id === next.botId) : undefined);
+    if (isProjectBot(bot) && isDisabledProjectBot(bot)) {
+      openProjects({ projectId: bot.projectBinding.projectId, notice: "disabled" });
+      return;
+    }
+    const projectBot = isProjectBot(bot);
+    const tab = !projectBot && openTab && tabOf(next.botId, groups) !== openTab.id ? tabOf(next.botId, groups) : null;
     if (tab || currentUi().collapsed.includes(next.botId)) {
       updateUi((current) => ({ ...current, tab: tab ?? current.tab, collapsed: current.collapsed.filter((id) => id !== next.botId) }));
     }
     if (openScreen) {
       void flush();
-      openScreen(chatScreen(next, layout.compact ? chatHeaderTitle(next) : bot?.name || t("common.chat"), layout.compact ? undefined : nextPanel));
+      openScreen(chatScreen(next, layout.compact ? chatHeaderTitle(next) : bot?.name || t("common.chat"), layout.compact || projectBot ? undefined : nextPanel));
       return;
     }
     setSelection(next);
     setTeamMap(false);
+    setProjectsView(null);
+    if (projectBot) setPanel({ open: false, section: null });
+  };
+
+  const handleOpenProjectWorkspace = async (project: ProjectSummary, workspace: ProjectWorkspaceSummary) => {
+    if (!project.enabled) throw new Error(t("projects.disabledError"));
+    const { botId } = await openProjectBot({ projectId: project.projectId, workspaceId: workspace.workspaceId });
+    await queryClient.invalidateQueries({ queryKey: PROJECT_STATE_QUERY_KEY });
+    const refreshed = await reloadSettingsUntilBot(latest, botId);
+    if (!refreshed) throw new Error(t("projects.openBotNotReady"));
+    await queryClient.invalidateQueries({ queryKey: ["paseo-bots", "chats", localHost.id, botId] });
+    setProjectsView(null);
+    select({ botId, chatId: null }, { open: false, section: null });
   };
 
   const openPanel = (bot: Bot, section: SectionId | null) => {
+    if (isProjectBot(bot)) {
+      openProjects({ projectId: bot.projectBinding.projectId });
+      return;
+    }
     if (routed) {
       void flush();
       openScreen!({ screenId: section ? "bot-section" : "bot-settings", params: { botId: bot.id, section: section ?? "", title: section ? botSectionTitle(section)! : t("surface.botSettingsTitle", { name: bot.name }) } });
@@ -369,6 +442,7 @@ function BotsSurfaceContent({ theme, layout, host, navigation, params, screen = 
   };
 
   const duplicate = async (bot: Bot) => {
+    if (isProjectBot(bot)) return;
     await flush();
     const { json } = await exportBot({ bot, includeMemory: false });
     const { bot: copy } = await importBot({ botId: newBotId(), json });
@@ -386,6 +460,7 @@ function BotsSurfaceContent({ theme, layout, host, navigation, params, screen = 
   };
 
   const remove = async (bot: Bot) => {
+    if (isProjectBot(bot)) return;
     const ok = await commit((values) => ({
       ...values,
       bots: values.bots.filter((entry) => entry.id !== bot.id),
@@ -413,6 +488,7 @@ function BotsSurfaceContent({ theme, layout, host, navigation, params, screen = 
    * unpinned bots keep their own runs.
    */
   const moveBot = (bot: Bot, delta: -1 | 1): (() => void) | undefined => {
+    if (isProjectBot(bot)) return undefined;
     const shown = openTab?.bots ?? listed;
     const index = shown.findIndex((entry) => entry.id === bot.id);
     const neighbour = shown[index + delta];
@@ -436,11 +512,14 @@ function BotsSurfaceContent({ theme, layout, host, navigation, params, screen = 
   };
 
   /** Adds the bot to Paseo's own sidebar, under Bots, or takes it off. */
-  const toggleSidebar = (botId: string) =>
+  const toggleSidebar = (botId: string) => {
+    const bot = allBots.find((entry) => entry.id === botId);
+    if (isProjectBot(bot)) return;
     updateUi((current) => ({
       ...current,
       sidebarBots: current.sidebarBots.includes(botId) ? current.sidebarBots.filter((id) => id !== botId) : [...current.sidebarBots, botId],
     }));
+  };
 
   const copy = (text: string, done: string) =>
     void copyText(text)
@@ -449,9 +528,31 @@ function BotsSurfaceContent({ theme, layout, host, navigation, params, screen = 
 
   const openBotMenu = (bot: Bot, anchor: LayoutRectangle, source: MenuSource) => {
     const botHost = resolveHost(bot.hostId);
+    const openWorkspace = navigation?.openWorkspace;
+    if (isProjectBot(bot)) {
+      if (isDisabledProjectBot(bot)) {
+        openProjects({ projectId: bot.projectBinding.projectId, notice: "disabled" });
+        return;
+      }
+      menu.open({
+        anchor,
+        align: source === "kebab" ? "end" : "start",
+        width: 220,
+        title: t("menus.botActions"),
+        entries: projectBotMenuEntries({
+          onNewChat: () => select({ botId: bot.id, chatId: null }),
+          onOpenProjectSettings: () => openProjects({ projectId: bot.projectBinding.projectId }),
+          onOpenInPaseo:
+            openWorkspace && botHost.isLocal && botHost.online
+              ? () => openWorkspace({ workspaceId: bot.projectBinding.workspaceId, serverId: botHost.key })
+              : undefined,
+          onCopyId: () => copy(bot.id, t("surface.botIdCopied")),
+        }),
+      });
+      return;
+    }
     const chats = queryClient.getQueryData<PaseoAgent[]>(["paseo-bots", "chats", botHost.key, bot.id]) ?? [];
     const workspaceId = chats.find((chat) => chat.workspaceId)?.workspaceId;
-    const openWorkspace = navigation?.openWorkspace;
     menu.open({
       anchor,
       align: source === "kebab" ? "end" : "start",
@@ -621,6 +722,11 @@ function BotsSurfaceContent({ theme, layout, host, navigation, params, screen = 
           ),
           onSelect: () => setAutoRenameSettings(true),
         },
+        {
+          label: t("menus.projectArchitects"),
+          icon: "Sparkles",
+          onSelect: () => openProjects(),
+        },
         ...(openScreen ? [{ label: t("menus.manageRoutines"), icon: "Clock", onSelect: () => openScreen({ screenId: "bot-routines" }) }] : []),
       ],
     });
@@ -636,6 +742,7 @@ function BotsSurfaceContent({ theme, layout, host, navigation, params, screen = 
     <BotSidebar
       colors={colors}
       bots={listed}
+      projectBots={enabledProjectBots}
       openTab={openTab}
       hiddenArchivedCount={listUi.showArchived ? 0 : archivedCount}
       selection={selection}
@@ -658,7 +765,8 @@ function BotsSurfaceContent({ theme, layout, host, navigation, params, screen = 
       onChatMenu={openChatMenu}
       onDisplayMenu={openDisplayMenu}
       onEditTeam={setEditingTeam}
-      onTeamMap={() => routed ? openScreen!(teamMapScreen()) : setTeamMap(true)}
+      onTeamMap={() => routed ? openScreen!(teamMapScreen()) : (setProjectsView(null), setTeamMap(true))}
+      onOpenProjects={() => openProjects()}
     />
   );
 
@@ -712,16 +820,47 @@ function BotsSurfaceContent({ theme, layout, host, navigation, params, screen = 
         }
       }}
       onOpenChat={(chatId) => select({ botId: selectedBot.id, chatId })}
-      onOpenBotChat={(botId, chatId) => select({ botId, chatId })}
+      onOpenBotChat={
+        isProjectBot(selectedBot)
+          ? undefined
+          : (botId, chatId) => {
+              const target = allBots.find((entry) => entry.id === botId);
+              if (isProjectBot(target)) return;
+              select({ botId, chatId });
+            }
+      }
+      onNewChat={isProjectBot(selectedBot) ? () => select({ botId: selectedBot.id, chatId: null }) : undefined}
+      onOpenProjectSettings={
+        isProjectBot(selectedBot) ? () => openProjects({ projectId: selectedBot.projectBinding.projectId }) : undefined
+      }
       openAgent={navigation?.openAgent}
     />
   ) : null;
 
-  const pane = teamMap ? (
+  const projectsPane = (options?: { projectId?: string; notice?: string }) => (
+    <ProjectBotsView
+      colors={colors}
+      localHost={localHost}
+      library={library}
+      compact={layout.compact}
+      hostHeader={routed}
+      bottomInset={bottomInset}
+      focusProjectId={options?.projectId}
+      notice={options?.notice}
+      onBack={layout.compact && !routed ? () => setProjectsView(null) : undefined}
+      onOpenLibrary={() => enterLibrary(null)}
+      onOpenWorkspace={handleOpenProjectWorkspace}
+      onSettingsRefresh={() => settings.reload()}
+    />
+  );
+
+  const pane = projectsView ? (
+    projectsPane(projectsView)
+  ) : teamMap ? (
     <TeamMap
       colors={colors}
       groups={groups}
-      bots={allBots}
+      bots={regularBots}
       localHost={localHost}
       compact={layout.compact}
       hostHeader={routed}
@@ -731,49 +870,72 @@ function BotsSurfaceContent({ theme, layout, host, navigation, params, screen = 
       onTeamFile={() => { void flush().then(() => setTeamFile(true)); }}
       onEditTeam={setEditingTeam}
       onOpenBot={(bot) => {
+        if (isProjectBot(bot)) return;
         if (routed) return openPanel(bot, "overview");
         select({ botId: bot.id, chatId: null }, { open: true, section: "overview" });
         setPanel({ open: true, section: "overview" });
       }}
     />
+  ) : awaitingProjectBot && selection?.botId === awaitingProjectBot ? (
+    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 24, backgroundColor: colors.surface0 }}>
+      <ActivityIndicator size="large" color={colors.foregroundMuted} accessibilityLabel={t("projects.loadingBot")} />
+      <Text style={{ fontSize: ui(14), color: colors.foregroundMuted }}>{t("projects.loadingBot")}</Text>
+    </View>
+  ) : isProjectBot(selectedBot) && isDisabledProjectBot(selectedBot) ? (
+    <View testID="disabled-project-bot-guard" style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 24, backgroundColor: colors.surface0 }}>
+      <Icon name="Sparkles" size={28} color={colors.foregroundMuted} />
+      <Text style={{ fontSize: ui(16), fontWeight: "500", color: colors.foreground, textAlign: "center" }}>{t("projects.disabledTitle")}</Text>
+      <Text style={{ fontSize: ui(14), color: colors.foregroundMuted, textAlign: "center", maxWidth: 420 }}>{t("projects.disabledBody")}</Text>
+      <Button
+        colors={colors}
+        variant="default"
+        size="sm"
+        label={t("projects.manageAction")}
+        onPress={() => openProjects({ projectId: selectedBot.projectBinding.projectId, notice: "disabled" })}
+      />
+    </View>
   ) : selectedBot && selection ? (
     selectedChat()
-    ) : (
-      <Splash colors={colors} />
-    );
+  ) : (
+    <Splash colors={colors} />
+  );
 
   const settingsPanel =
     selectedBot && panel.open ? (
-      <BotPanel
-        key={`${selectedBot.id}:${panelVersion}`}
-        colors={colors}
-        compact={layout.compact}
-        hostHeader={routed}
-        bottomInset={bottomInset}
-        bot={selectedBot}
-        localHost={localHost}
-        history={settings.values.history}
-        library={library}
-        groups={groups}
-        section={panel.section}
-        onSection={(section) => routed ? openPanel(selectedBot, section) : setPanel({ open: true, section })}
-        onClose={() => setPanel({ open: false, section: panel.section })}
-        onPatch={(patch) => patchBot(selectedBot.id, patch)}
-        sidebarPinned={listUi.sidebarBots.includes(selectedBot.id)}
-        onToggleSidebar={() => toggleSidebar(selectedBot.id)}
-        flush={flush}
-        onRestore={(snapshot) => {
-          patchBot(selectedBot.id, snapshot);
-          setPanelVersion((version) => version + 1);
-          toast.show(t("surface.restored"), { variant: "success" });
-        }}
-        onSetup={() => select({ botId: selectedBot.id, chatId: null, prompt: SETUP_PROMPT, title: t("surface.setupTitle") })}
-        onOpenChat={(chatId) => {
-          select({ botId: selectedBot.id, chatId });
-          // On phones the panel covers the chat.
-          if (layout.compact && !routed) setPanel({ open: false, section: panel.section });
-        }}
-      />
+      isProjectBot(selectedBot) ? (
+        routed ? projectsPane({ projectId: selectedBot.projectBinding.projectId }) : null
+      ) : (
+        <BotPanel
+          key={`${selectedBot.id}:${panelVersion}`}
+          colors={colors}
+          compact={layout.compact}
+          hostHeader={routed}
+          bottomInset={bottomInset}
+          bot={selectedBot}
+          localHost={localHost}
+          history={settings.values.history}
+          library={library}
+          groups={groups}
+          section={panel.section}
+          onSection={(section) => routed ? openPanel(selectedBot, section) : setPanel({ open: true, section })}
+          onClose={() => setPanel({ open: false, section: panel.section })}
+          onPatch={(patch) => patchBot(selectedBot.id, patch)}
+          sidebarPinned={listUi.sidebarBots.includes(selectedBot.id)}
+          onToggleSidebar={() => toggleSidebar(selectedBot.id)}
+          flush={flush}
+          onRestore={(snapshot) => {
+            patchBot(selectedBot.id, snapshot);
+            setPanelVersion((version) => version + 1);
+            toast.show(t("surface.restored"), { variant: "success" });
+          }}
+          onSetup={() => select({ botId: selectedBot.id, chatId: null, prompt: SETUP_PROMPT, title: t("surface.setupTitle") })}
+          onOpenChat={(chatId) => {
+            select({ botId: selectedBot.id, chatId });
+            // On phones the panel covers the chat.
+            if (layout.compact && !routed) setPanel({ open: false, section: panel.section });
+          }}
+        />
+      )
     ) : null;
 
   const libraryScreen = libraryView ? (
@@ -807,7 +969,7 @@ function BotsSurfaceContent({ theme, layout, host, navigation, params, screen = 
       {routed ? (
         <View ref={paneRef} collapsable={false} style={{ flex: 1 }}>
           {ownBack && !(selection && screen === "bot-chat") ? <MobileNavigation colors={colors} screen={screen} params={params} openScreen={openScreen!} /> : null}
-          {libraryScreen ?? settingsPanel ?? (selection || teamMap ? pane : (
+          {libraryScreen ?? settingsPanel ?? (selection || teamMap || projectsView ? pane : (
             <>
               {tabProps ? <TeamTabSwitcher {...tabProps} /> : null}
               {sidebar}
@@ -818,7 +980,7 @@ function BotsSurfaceContent({ theme, layout, host, navigation, params, screen = 
         <View ref={paneRef} collapsable={false} style={{ flex: 1 }}>
           {tabProps ? <TeamTabSwitcher {...tabProps} /> : null}
           {sidebar}
-          {selection || teamMap ? <SlideOver onClose={() => (teamMap ? setTeamMap(false) : setSelection(null))}>{pane}</SlideOver> : null}
+          {selection || teamMap || projectsView ? <SlideOver onClose={() => (projectsView ? setProjectsView(null) : teamMap ? setTeamMap(false) : setSelection(null))}>{pane}</SlideOver> : null}
           {settingsPanel ? (
             <SlideOver onClose={() => setPanel({ open: false, section: null })} onBack={() => (panel.section ? goBack() : false)}>
               {settingsPanel}
@@ -850,7 +1012,7 @@ function BotsSurfaceContent({ theme, layout, host, navigation, params, screen = 
           colors={colors}
           group={editingTeam === "new" ? null : editingTeam}
           groups={groups}
-          bots={allBots}
+          bots={regularBots}
           onClose={() => setEditingTeam(null)}
           onSave={(draft) => {
             const id = editingTeam === "new" ? null : editingTeam.id;
@@ -1002,11 +1164,13 @@ interface SelectedChatProps {
   onArchived(chatId: string, kind: ClientSlashCommandKind): void;
   onOpenChat(chatId: string): void;
   onOpenBotChat?(botId: string, chatId: string): void;
+  onNewChat?(): void;
+  onOpenProjectSettings?(): void;
   /** Paseo's navigation to an agent's own chat view; unset where the app can't navigate. */
   openAgent?: PluginHostNavigationActions["openAgent"];
 }
 
-function SelectedChat({ visible, colors, theme, bot, library, selection, selectionIdentity, localHost, panelOpen, hostHeader, layout, keyboardOpen, typeVersion, onBack, onBotMenu, onTogglePanel, onStarted, onArchived, onOpenChat, onOpenBotChat, openAgent }: SelectedChatProps) {
+function SelectedChat({ visible, colors, theme, bot, library, selection, selectionIdentity, localHost, panelOpen, hostHeader, layout, keyboardOpen, typeVersion, onBack, onBotMenu, onTogglePanel, onStarted, onArchived, onOpenChat, onOpenBotChat, onNewChat, onOpenProjectSettings, openAgent }: SelectedChatProps) {
   const host = useBotHost(bot.hostId, localHost);
   const chat = useChat(host.api, selection.chatId, host.isLocal);
   const chatId = selection.chatId;
@@ -1025,11 +1189,29 @@ function SelectedChat({ visible, colors, theme, bot, library, selection, selecti
 
   const start = async (message: OutgoingMessage, title?: string) => {
     if (!host.api) throw new Error(t("surface.offline", { host: host.label }));
+    const projectBot = isProjectBot(bot);
+    let projectWorkspaceId: string | undefined;
+    let projectCwd: string | undefined;
+    if (projectBot) {
+      const allowed = isProjectBotChatAllowed(bot, host.isLocal);
+      if (!allowed.ok) {
+        throw new Error(
+          allowed.reason === "disabled"
+            ? t("projects.disabledError")
+            : allowed.reason === "remote"
+              ? t("projects.localOnlyError")
+              : t("projects.workspaceMissingError"),
+        );
+      }
+      projectWorkspaceId = allowed.workspaceId;
+      projectCwd = allowed.cwd;
+    }
     const release = beginDraftCreation(composerDrafts, composerDraftKey(host.key, bot.id, null));
     try {
-      // The bot's folder holds its memory and skills even when it works elsewhere.
-      const home = await ensureHome({ botId: bot.id });
-      const placement = bot.cwd ? { path: bot.cwd, projectRoot: null } : { path: home.path, projectRoot: home.root };
+      // Project bots run directly in their bound workspace; ordinary bots keep a home folder for memory/skills.
+      const placement = projectBot
+        ? { path: projectCwd!, projectRoot: null }
+        : await ensureHome({ botId: bot.id }).then((home) => (bot.cwd ? { path: bot.cwd, projectRoot: null } : { path: home.path, projectRoot: home.root }));
       const { systemPrompt } = await compose({ bot, local: host.isLocal, message: message.text });
       // The plugin's tools and connected apps go through this host's relay, so only bots here get them.
       const agentId = newUuid();
@@ -1040,6 +1222,12 @@ function SelectedChat({ visible, colors, theme, bot, library, selection, selecti
         ...(host.isLocal ? { agentId } : {}),
         plugin,
         placement,
+        ...(projectBot
+          ? {
+              projectWorkspaceId,
+              metadata: { ...PROJECT_CHAT_METADATA },
+            }
+          : {}),
         prompt: message.text,
         title,
         systemPrompt,
@@ -1057,7 +1245,7 @@ function SelectedChat({ visible, colors, theme, bot, library, selection, selecti
 
   // Keep the bot's workspace named after the bot.
   useEffect(() => {
-    if (!host.api || bot.cwd || !bot.name.trim()) return;
+    if (!host.api || bot.cwd || isProjectBot(bot) || !bot.name.trim()) return;
     const api = host.api;
     const timer = setTimeout(() => {
       void ensureHome({ botId: bot.id })
@@ -1071,7 +1259,7 @@ function SelectedChat({ visible, colors, theme, bot, library, selection, selecti
   // "Set up with the bot" opens a new chat that sends its first message straight away.
   const autoStartedSelection = useRef<string | null>(null);
   useEffect(() => {
-    if (selection.chatId !== null || !selection.prompt || autoStartedSelection.current === selectionIdentity || !host.api) return;
+    if (isProjectBot(bot) || selection.chatId !== null || !selection.prompt || autoStartedSelection.current === selectionIdentity || !host.api) return;
     autoStartedSelection.current = selectionIdentity;
     if (!claimAutomaticChat(selectionIdentity)) return;
     start({ text: selection.prompt, messageId: newMessageId(), images: [], attachments: [] }, selection.title).catch((error: unknown) => {
@@ -1103,9 +1291,12 @@ function SelectedChat({ visible, colors, theme, bot, library, selection, selecti
       layout={layout}
       keyboardOpen={keyboardOpen}
       typeVersion={typeVersion}
+      projectBot={isProjectBot(bot)}
       onBack={onBack}
       onBotMenu={onBotMenu}
       onTogglePanel={onTogglePanel}
+      onNewChat={onNewChat}
+      onOpenProjectSettings={onOpenProjectSettings}
       onStart={start}
       onClientCommand={selection.chatId ? runClientCommand : undefined}
       onOpenChat={onOpenChat}

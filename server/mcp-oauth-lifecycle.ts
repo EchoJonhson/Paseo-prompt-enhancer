@@ -4,7 +4,7 @@ import type { BotsHost } from "./host";
 import type { McpOAuthProxy } from "./mcp-oauth-proxy";
 
 export function allowsOAuthTool(bot: Bot, library: Library, request: PluginHookEvents["agent.permission.before"]["request"]): boolean {
-  if (request.provider !== "claude" || request.kind !== "tool" || !request.name) return false;
+  if (bot.projectBinding || request.provider !== "claude" || request.kind !== "tool" || !request.name) return false;
   const servers = botMcpServers(bot, library);
   // Claude's flat MCP name must identify one assigned server unambiguously.
   const candidates = servers.filter((server) => request.name!.startsWith(`mcp__${server.name}__`));

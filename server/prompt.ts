@@ -7,7 +7,8 @@ import type { AppAccount, PromptApp } from "../shared/apps";
 import { accounts, catalog, readState } from "./composio";
 import { botSkills, composeSystemPrompt, promptSections, type Bot, type BotGroup, type BotSettingsValues, type Library, type PromptContext } from "../shared/bot";
 import { teamOf, teamPrompt } from "../shared/groups";
-import { linkBotSkills, skillSha } from "./library";
+import { requireProjectBot } from "./project-bots";
+import { librarySkillPath, linkBotSkills, skillSha } from "./library";
 import { injectedMemory, MAIN_MEMORY, memoryFolder, recentLogEntries } from "./memory";
 
 /**
@@ -50,6 +51,12 @@ export async function promptContext(bot: Bot, local: boolean, library: Library, 
   for (const skill of botSkills(bot, library)) {
     if (skill.reviewedSha === undefined || (skill.reviewedSha !== null && (await skillSha(skill.id)) === skill.reviewedSha)) skills.push(skill);
   }
+  if (bot.projectBinding) {
+    return {
+      memory: "", memoryPath: null, recentWork: [], playbooks: [], team: null, apps: [], paseoTools: false, botTools: false,
+      skills: skills.map((skill) => ({ name: skill.id, description: skill.description, path: join(librarySkillPath(skill.id), "SKILL.md") })),
+    };
+  }
   const paths = await linkBotSkills(
     bot.id,
     skills.map((skill) => skill.id),
@@ -81,6 +88,19 @@ async function paseoToolsOn(paseo: PaseoApi | null, provider: string): Promise<b
 
 /** The system prompt for a new chat; `settings` supplies the bot's team. */
 export async function systemPrompt({ bot, local, message }: { bot: Bot; local: boolean; message?: string }, library: Library, paseo: PaseoApi | null, settings?: BotSettingsValues | null) {
+  const saved = settings?.bots.find((candidate) => candidate.id === bot.id);
+  if (bot.projectBinding || saved?.projectBinding) {
+    if (!local || !paseo || !settings || !bot.projectBinding?.enabled || saved?.projectBinding?.projectId !== bot.projectBinding.projectId) {
+      throw new Error("Project bots require their original local workspace.");
+    }
+    const current = await requireProjectBot(paseo, settings, bot.id, bot.projectBinding.workspaceId, bot.cwd);
+    if (bot.hostId !== null || bot.provider !== current.provider || bot.model !== current.model ||
+        bot.thinkingOptionId !== current.thinkingOptionId || JSON.stringify(bot.mcpServerIds) !== JSON.stringify(current.mcpServerIds)) {
+      throw new Error("The project template changed. Reload Bots and retry.");
+    }
+    const context = await promptContext(current, true, library, false);
+    return { systemPrompt: composeSystemPrompt(current, context), sections: promptSections(current, context) };
+  }
   const group = teamOf(bot.id, settings?.groups ?? []);
   const start: ChatStart = { ...(message !== undefined ? { message } : {}), ...(group && settings ? { team: { group, bots: settings.bots } } : {}) };
   // Another host's config isn't readable from here; Paseo gives agents its tools by default.

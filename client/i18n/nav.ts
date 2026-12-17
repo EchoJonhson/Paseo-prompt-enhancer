@@ -12,10 +12,17 @@ export const navStrings = defineStrings({
         botSettings: "Bot settings",
         library: "Skills & Tools",
         teams: "Team map",
+        projects: "Prompt Architect",
       },
       commands: {
         openBots: "Open Bots",
         newBot: "New bot",
+        openProjectArchitect: "Open Prompt Architect",
+        manageProjectArchitects: "Prompt Architect settings",
+      },
+      newWorkspace: {
+        enableProjectArchitect: "Enable Prompt Architect",
+        projectArchitectEnabled: "Prompt Architect enabled",
       },
       learn: {
         description: "Save what the bot just did as a skill",
@@ -32,10 +39,17 @@ export const navStrings = defineStrings({
         botSettings: "机器人设置",
         library: "技能与工具",
         teams: "团队图",
+        projects: "需求架构师",
       },
       commands: {
         openBots: "打开机器人",
         newBot: "新建机器人",
+        openProjectArchitect: "打开项目需求架构师",
+        manageProjectArchitects: "项目需求架构师设置",
+      },
+      newWorkspace: {
+        enableProjectArchitect: "启用项目需求架构师",
+        projectArchitectEnabled: "项目需求架构师已启用",
       },
       learn: {
         description: "把机器人刚才做的事保存为技能",

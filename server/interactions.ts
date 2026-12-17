@@ -8,6 +8,7 @@ import {
   interactionGetRpc, interactionReplyText, interactionRespondRpc, interactionRestoreRpc, responseSignature,
   validateInteractionResponse, type Interaction, type InteractionResponse, type InteractionSpec,
 } from "../shared/interaction";
+import { requireProjectChat } from "./project-bots";
 import { pluginDataPath } from "./bot-home";
 import type { BotsHost } from "./host";
 import type { PaseoApi } from "./paseo";
@@ -134,7 +135,10 @@ export class InteractionStore {
       const paseo = host.requirePaseo();
       const snapshot = await paseo.agents.ref(agentId).refresh();
       const botId = snapshot?.agent.labels?.[BOT_LABEL];
-      if (!botId || !(await host.bot(botId))) return 0;
+      if (!botId) return 0;
+      const bot = await host.bot(botId);
+      if (!bot) return 0;
+      if (bot.projectBinding && !(await requireProjectChat(host, botId, agentId).catch(() => null))) return 0;
       const records = id ? [await this.get(id, agentId)].filter((card): card is Interaction => !!card) : await this.records();
       const candidates = records.filter((card) => card.agentId === agentId && card.botId === botId).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
       if (!candidates.length) return 0;
@@ -188,6 +192,7 @@ export class InteractionStore {
       const paseo = host.requirePaseo();
       const bot = await host.bot(card.botId);
       if (!bot || bot.archived) throw new Error("This bot is no longer available. You can still copy the card's content.");
+      if (bot.projectBinding) await requireProjectChat(host, card.botId, agentId);
       const agent = paseo.agents.ref(agentId);
       const snapshot = await agent.refresh();
       if (!snapshot || snapshot.agent.labels?.[BOT_LABEL] !== card.botId) throw new Error("The card's original chat is no longer available.");

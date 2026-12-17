@@ -12,6 +12,7 @@ import { Button } from "../panel/controls";
 import { ui } from "../typography";
 import { tooltip } from "../ui/Tooltip";
 import { useStrings } from "../i18n";
+import { isProjectBot } from "../project-bots";
 import { teamStrings } from "../i18n/teams";
 
 type Colors = PluginTheme["colors"];
@@ -51,7 +52,7 @@ export function TeamMap({
 }) {
   const t = useStrings(teamStrings);
   const tokens = nativeTokens(colors);
-  const live = bots.filter((bot) => !bot.archived);
+  const live = bots.filter((bot) => !bot.archived && !isProjectBot(bot));
   const teamed = new Set(groups.flatMap((group) => [...group.memberIds, ...(group.leadId ? [group.leadId] : [])]));
   const loose = live.filter((bot) => !teamed.has(bot.id));
   const card = (bot: Bot, lead = false) => <BotCard key={bot.id} colors={colors} bot={bot} lead={lead} localHost={localHost} onPress={() => onOpenBot(bot)} />;

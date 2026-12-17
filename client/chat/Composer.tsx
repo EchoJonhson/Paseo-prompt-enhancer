@@ -7,9 +7,27 @@ import { ActivityIndicator, Platform, Pressable, Text, View, useWindowDimensions
 import { newAttachmentId, normalizeMimeType, preflightFile, toWire, type ComposerAttachment } from "../../shared/attachments";
 import type { Bot } from "../../shared/bot";
 import { uploadRpc } from "../../shared/rpc";
+import { projectStateRpc } from "../../shared/project-bots";
 import { expandLearn, LEARN_COMMAND } from "../../shared/skills";
 import { AttachmentPill, PendingAttachmentPill } from "../AttachmentPill";
 import type { BotHost } from "../data";
+import {
+  BotsEnhanceButton,
+  DeepDiscussionModal,
+  EnhancePanel,
+  EnhanceUndoBar,
+  triggerEnhanceSession,
+  useEnhanceConfig,
+  useEnhanceRunner,
+} from "../enhance/EnhanceUi";
+import {
+  closeEnhance,
+  resolveEnhanceScope,
+  useEnhanceSession,
+  type EnhanceAdapter,
+} from "../enhance/store";
+import type { ProjectState } from "../project-bots";
+import { enhanceStrings } from "../i18n/enhance";
 import { homeIndicatorInset } from "../keyboard";
 import { CONTENT_MAX_WIDTH, errorText, nativeTokens, placeholderColor, useHover } from "../native";
 import { newMessageId, rememberSent } from "../sent-attachments";
@@ -109,9 +127,17 @@ const commandCache = new Map<string, Promise<{ commands: SlashCommand[]; error: 
 // meter and send/stop button on the right.
 function ChatComposer({ colors, bot, host, agentId, running, layout, keyboardOpen, agent, onStart, onClientCommand, draftKey }: ComposerProps & { draftKey: string }) {
   const t = useStrings(chatStrings);
+  const te = useStrings(enhanceStrings);
   const toast = useToast();
   const menu = useMenu();
   const upload = useRpc(uploadRpc);
+  const fetchProjectState = useRpc(projectStateRpc);
+  const enhanceRunner = useEnhanceRunner();
+  const enhanceSettings = useEnhanceConfig();
+  const enhanceKey = `bots:${draftKey}`;
+  const enhanceSession = useEnhanceSession(enhanceKey);
+  const [botProjectState, setBotProjectState] = useState<ProjectState | null>(null);
+  const enhanceEnabled = enhanceSettings.enabled && !bot.projectBinding;
   const tokens = nativeTokens(colors);
   const { height: windowHeight } = useWindowDimensions();
   const drafts = useDraftStore();
@@ -140,6 +166,67 @@ function ChatComposer({ colors, bot, host, agentId, running, layout, keyboardOpe
   const touched = useRef(false);
   const latest = useRef({ text, attachments });
   latest.current = { text, attachments };
+
+  const enhanceScope = useMemo(
+    () =>
+      resolveEnhanceScope({
+        isLocalHost: host.isLocal,
+        workspaceId: agent?.workspaceId ?? null,
+        agentId,
+        projectState: botProjectState,
+      }),
+    [host.isLocal, agent?.workspaceId, agentId, botProjectState],
+  );
+
+  const activeDraftKey = useRef(draftKey);
+  activeDraftKey.current = draftKey;
+
+  const enhanceAdapter: EnhanceAdapter = useMemo(
+    () => ({
+      isValid: () => mounted.current && activeDraftKey.current === draftKey,
+      readPrompt: () => latest.current.text,
+      blockApplyReason: () =>
+        agentId === null && isDraftCreationPending(drafts, draftKey) ? te("panel.draftBusy") : null,
+      applyPrompt: async (nextText: string) => {
+        if (!mounted.current || activeDraftKey.current !== draftKey) return;
+        await mutateDraft(drafts, draftKey, (current) => ({ ...current, text: nextText }), { focus: true });
+      },
+    }),
+    [agentId, drafts, draftKey, te],
+  );
+
+  const openBotsEnhance = async () => {
+    if (!enhanceEnabled) return;
+    if (enhanceSession.open) {
+      closeEnhance(enhanceKey, enhanceRunner);
+      return;
+    }
+    const prompt = latest.current.text;
+    let stateSnapshot = botProjectState;
+    if (host.isLocal && agent?.workspaceId && prompt.trim()) {
+      try {
+        stateSnapshot = await fetchProjectState({});
+        if (mounted.current) setBotProjectState(stateSnapshot);
+      } catch {
+        stateSnapshot = null;
+      }
+    }
+    const resolvedScope = resolveEnhanceScope({
+      isLocalHost: host.isLocal,
+      workspaceId: agent?.workspaceId ?? null,
+      agentId,
+      projectState: stateSnapshot,
+    });
+    await triggerEnhanceSession({
+      targetKey: enhanceKey,
+      prompt,
+      scope: resolvedScope,
+      settings: enhanceSettings,
+      runner: enhanceRunner,
+      toast,
+      t: te,
+    });
+  };
 
   const sendBehavior = useSendBehavior();
   const permissions: Permission[] = agent?.pendingPermissions ?? [];
@@ -325,8 +412,8 @@ function ChatComposer({ colors, bot, host, agentId, running, layout, keyboardOpe
 
   const deliver = async (message: { text: string; attachments: ComposerAttachment[] }) => {
     const typed = message.text.trim();
-    // /learn only works where the plugin's tools are mounted (bots on this host).
-    const outgoing = (agentId && host.isLocal ? expandLearn(typed) : null) ?? (typed || "See the attached files.");
+    // /learn only works where the plugin's tools are mounted (ordinary bots on this host).
+    const outgoing = (agentId && host.isLocal && !bot.projectBinding ? expandLearn(typed) : null) ?? (typed || "See the attached files.");
     const messageId = newMessageId();
     const wire = toWire(message.attachments);
     rememberSent(messageId, outgoing, message.attachments);
@@ -525,7 +612,7 @@ function ChatComposer({ colors, bot, host, agentId, running, layout, keyboardOpe
               : t("composer.clientCommands.archiveChat"),
         }))
       : [];
-  const localCommands: readonly SlashCommand[] = [...clientCommands, ...(host.isLocal ? PLUGIN_COMMANDS : [])];
+  const localCommands: readonly SlashCommand[] = [...clientCommands, ...(host.isLocal && !bot.projectBinding ? PLUGIN_COMMANDS : [])];
   const commandList = commandsVisible ? filterCommands(withPluginCommands(localCommands, providerCommands), query ?? "") : [];
   const selectCommand = (command: SlashCommand) => {
     if (command.clientKind && command.execution === "immediate" && agentId && host.api && onClientCommand && !loading && !hasAttachments) {
@@ -554,6 +641,9 @@ function ChatComposer({ colors, bot, host, agentId, running, layout, keyboardOpe
       if ((key.key === "Enter" && !key.shiftKey) || key.key === "Tab") return consume(() => selectCommand(commandList[Math.min(activeCommand, count - 1)]!));
     }
     if (commandsVisible && key.key === "Escape") return consume(() => setCommandsDismissed(true));
+    if (enhanceEnabled && enhanceSession.open && !enhanceSession.deepOpen && key.key === "Escape") {
+      return consume(() => closeEnhance(enhanceKey, enhanceRunner));
+    }
     // Paseo's Escape shortcut interrupts the agent.
     if (key.key === "Escape" && canInterrupt) return consume(() => void stop());
     const action = resolveEnterKey(key, { submitOnEnter: desktopWeb, running, canQueue });
@@ -586,7 +676,39 @@ function ChatComposer({ colors, bot, host, agentId, running, layout, keyboardOpe
             {sendError}
           </Text>
         ) : null}
+        {enhanceEnabled ? (
+          <EnhanceUndoBar
+            colors={colors}
+            targetKey={enhanceKey}
+            session={enhanceSession}
+            currentPrompt={text}
+            adapter={enhanceAdapter}
+          />
+        ) : null}
         <View style={{ position: "relative", width: "100%", flexShrink: 1 }}>
+          {enhanceEnabled && enhanceSession.open && !enhanceSession.deepOpen ? (
+            <View
+              style={{
+                position: "absolute",
+                left: 0,
+                right: 0,
+                bottom: "100%",
+                marginBottom: 10,
+                zIndex: 12,
+              }}
+            >
+              <EnhancePanel
+                colors={colors}
+                compact={layout.compact}
+                targetKey={enhanceKey}
+                session={enhanceSession}
+                scope={enhanceScope}
+                settings={enhanceSettings}
+                runner={enhanceRunner}
+                adapter={enhanceAdapter}
+              />
+            </View>
+          ) : null}
           {commandsVisible ? (
             <CommandMenu
               colors={colors}
@@ -645,8 +767,17 @@ function ChatComposer({ colors, bot, host, agentId, running, layout, keyboardOpe
               ]}
             />
             <View style={{ flexShrink: 0, flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", marginHorizontal: -6 }}>
-              <View style={{ minWidth: 0, flexShrink: 1, flexGrow: 1, flexDirection: "row", alignItems: "flex-end" }}>
+              <View style={{ minWidth: 0, flexShrink: 1, flexGrow: 1, flexDirection: "row", alignItems: "flex-end", gap: 4 }}>
                 <AttachButton colors={colors} anchorRef={attachRef} iconSize={buttonIconSize} disabled={!host.api || creationPending} onPress={() => void openAttachMenu()} />
+                {enhanceEnabled ? (
+                  <BotsEnhanceButton
+                    colors={colors}
+                    iconSize={buttonIconSize}
+                    disabled={!host.api || creationPending}
+                    active={enhanceSession.open}
+                    onPress={() => void openBotsEnhance()}
+                  />
+                ) : null}
               </View>
               <View style={{ flexShrink: 0, flexDirection: "row", alignItems: "center", gap: 4 }}>
                 {agentId ? (
@@ -678,6 +809,17 @@ function ChatComposer({ colors, bot, host, agentId, running, layout, keyboardOpe
           </View>
         </View>
       </View>
+      {enhanceEnabled ? (
+        <DeepDiscussionModal
+          colors={colors}
+          compact={layout.compact}
+          targetKey={enhanceKey}
+          session={enhanceSession}
+          scope={enhanceScope}
+          settings={enhanceSettings}
+          runner={enhanceRunner}
+        />
+      ) : null}
       {pasting ? (
         <PasteTextSheet
           colors={colors}

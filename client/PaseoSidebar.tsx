@@ -8,6 +8,7 @@ import { Avatar } from "./Avatar";
 import { ChatStatusSlot } from "./BotSidebar";
 import { useBotChats, useBotHost, useChatInvalidation, type LocalHost } from "./data";
 import { nativeTokens } from "./native";
+import { isProjectBot } from "./project-bots";
 import { noteNavigation, pinnedBotScreen } from "./screen-navigation";
 import { useBotSettings } from "./useBotSettings";
 import { useStrings } from "./i18n";
@@ -32,7 +33,7 @@ export function PaseoBotsSidebar(props: PluginSidebarItemProps) {
   const ready = settings.status === "ready" ? settings.values : null;
   const pinnedIds = ready?.ui?.sidebarBots ?? DEFAULT_BOT_LIST_UI.sidebarBots;
   const pinned = useMemo(
-    () => (ready ? pinnedIds.map((id) => ready.bots.find((bot) => bot.id === id)).filter((bot): bot is Bot => !!bot && !bot.archived) : []),
+    () => (ready ? pinnedIds.map((id) => ready.bots.find((bot) => bot.id === id)).filter((bot): bot is Bot => !!bot && !bot.archived && !isProjectBot(bot)) : []),
     [ready, pinnedIds],
   );
   const openBot = botOf(currentScreen);

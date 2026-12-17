@@ -2,8 +2,12 @@ import type { PluginSurfaceProps } from "@getpaseo/plugin/client";
 import { SettingsCard, SettingsInput, SettingsSection, SettingsSelect } from "@getpaseo/plugin/client/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Text, View } from "react-native";
-import { DEFAULT_AUTO_RENAME, type AutoRename, type Bot } from "../shared/bot";
+import { DEFAULT_AUTO_RENAME, EMPTY_LIBRARY, type AutoRename, type Bot } from "../shared/bot";
+import type { EnhanceSettings } from "../shared/enhance";
 import { formatProviderModel } from "../shared/chat";
+import { ProjectBotsManager } from "./ProjectBotsView";
+import { EnhanceSettingsSection } from "./enhance/EnhanceUi";
+import { resolveEnhanceSettings } from "./enhance/store";
 import { useBotHost, useProviders } from "./data";
 import { useStrings } from "./i18n";
 import { surfaceStrings } from "./i18n/surface";
@@ -98,7 +102,7 @@ export function AutoRenameSettings({
 }
 
 /** Plugin settings screen under Paseo's Settings > Plugins > Bots. */
-export function BotsAutoRenameSettingsScreen({ theme, host }: PluginSurfaceProps) {
+export function BotsAutoRenameSettingsScreen({ theme, host, layout }: PluginSurfaceProps) {
   useTypeScale();
   const { settings, commit } = useBotSettings();
   const t = useStrings(surfaceStrings);
@@ -148,9 +152,23 @@ export function BotsAutoRenameSettingsScreen({ theme, host }: PluginSurfaceProps
     else commitPending();
   };
 
+  const enhance = resolveEnhanceSettings(settings.values.enhance);
+  const updateEnhance = (patch: Partial<EnhanceSettings>) => {
+    const next: EnhanceSettings = { ...enhance, ...patch };
+    void commit((values) => ({ ...values, enhance: next }));
+  };
+
   return (
-    <View style={{ gap: 16 }}>
+    <View style={{ gap: 20 }}>
+      <EnhanceSettingsSection value={enhance} onChange={updateEnhance} />
       <AutoRenameSettings localHost={localHost} value={current} onChange={update} />
+      <ProjectBotsManager
+        colors={theme.colors}
+        localHost={localHost}
+        library={settings.values.library ?? EMPTY_LIBRARY}
+        compact={layout.compact}
+        onSettingsRefresh={() => settings.reload()}
+      />
     </View>
   );
 }

@@ -253,6 +253,9 @@ export class RoutineScheduler {
   async webhookUrl(routineId: string, rotate = false): Promise<{ url: string }> {
     if (this.stopped) throw new Error("The routine scheduler has stopped.");
     if (!/^[a-z0-9-]+$/.test(routineId)) throw new Error("Invalid routine ID.");
+    if ((await this.host.bots()).some((bot) => bot.projectBinding && bot.routines.some((routine) => routine.id === routineId))) {
+      throw new Error("Project bots cannot use webhooks.");
+    }
     const update = async () => {
       const hooks = await readJson<Record<string, string>>(hooksPath(), {});
       if (!/^[a-f0-9]{48}$/.test(hooks[routineId] ?? "") || rotate) {
@@ -284,14 +287,14 @@ export class RoutineScheduler {
       });
       return { ...found };
     });
-    const routine = (await this.host.bots()).flatMap((bot) => bot.routines).find((entry) => entry.id === routineId);
+    const routine = (await this.host.bots()).flatMap((bot) => bot.projectBinding ? [] : bot.routines).find((entry) => entry.id === routineId);
     if (run && routine) await this.postCard(routine, run);
   }
 
   private async find(botId: string, routineId: string, needsPrompt = true): Promise<{ bot: Bot; routine: Routine }> {
     const bot = await this.host.bot(botId);
     const routine = bot?.routines.find((entry) => entry.id === routineId);
-    if (!bot || bot.archived || !routine) throw new Error("Routine not found.");
+    if (!bot || bot.archived || bot.projectBinding || !routine) throw new Error("Routine not found.");
     if (needsPrompt && !routine.prompt.trim()) throw new Error("Give this routine instructions before running it.");
     return { bot, routine };
   }
@@ -403,6 +406,11 @@ export class RoutineScheduler {
       // Projection writes may arrive while the agent finishes. Read the newest
       // durable state and serialize append calls so a slow "running" write
       // cannot arrive after the final result and leave the card stuck.
+      const bots = await this.host.bots();
+      if (bots.some((bot) => bot.projectBinding)) {
+        const snapshot = await paseo.agents.ref(chatId).refresh();
+        if (!snapshot || bots.some((bot) => bot.projectBinding && bot.id === snapshot.agent.labels?.[BOT_LABEL])) return;
+      }
       const current = (await this.status()).routines[routine.id]?.runs.find((entry) => entry.id === run.id) ?? run;
       const data: RoutineRunCard = { routineName: routine.name, trigger: current.trigger, scheduledFor: current.scheduledFor, status: current.status, agentId: current.agentId, output: current.output, error: current.error };
       await paseo.agents.ref(chatId).timeline.append({ type: "plugin", id: current.id, ...ROUTINE_RUN_CARD, data: { ...data } });
@@ -421,7 +429,7 @@ export class RoutineScheduler {
       const { routines } = await this.status();
       const now = new Date();
       for (const bot of values.bots) {
-        if (bot.archived || bot.hostId) continue;
+        if (bot.archived || bot.hostId || bot.projectBinding) continue;
         for (const routine of bot.routines) {
           if (this.stopped) return;
           const decision = decide(routine, routines[routine.id]?.lastRunAt ?? null, now);
@@ -457,7 +465,7 @@ export class RoutineScheduler {
     const expected = (await readJson<Record<string, string>>(hooksPath(), {}))[routineId];
     if (!expected || !/^[a-f0-9]{48}$/.test(expected) || !timingSafeEqual(Buffer.from(expected), Buffer.from(secret))) return reply(404, { error: "not found" }), true;
     const values = await this.host.values();
-    const bot = values?.bots.find((entry) => !entry.archived && entry.routines.some((routine) => routine.id === routineId));
+    const bot = values?.bots.find((entry) => !entry.archived && !entry.projectBinding && entry.routines.some((routine) => routine.id === routineId));
     const routine = bot?.routines.find((entry) => entry.id === routineId);
     if (!values || !bot || !routine || routine.schedule.kind !== "webhook") return reply(404, { error: "not found" }), true;
     if (!this.paseo) return reply(503, { error: this.host.bootstrapError ?? "Paseo is still connecting." }), true;

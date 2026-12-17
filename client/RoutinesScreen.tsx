@@ -9,6 +9,7 @@ import { routineStatusRpc } from "../shared/rpc";
 import { AvatarTheme } from "./Avatar";
 import { errorText, nativeTokens } from "./native";
 import { RoutinesSection } from "./panel/RoutinesSection";
+import { isProjectBot } from "./project-bots";
 import { MenuProvider } from "./ui/Menu";
 import { useBotSettings } from "./useBotSettings";
 import { PAGE_STYLE } from "./library/parts";
@@ -32,7 +33,7 @@ function RoutinesContent({ theme, host, openScreen, params }: PluginScreenProps 
   useEffect(() => { setSelected(params.botId ?? ""); setQuery(""); }, [params.botId]);
   useEffect(() => { if (searchInput.current && searchInput.current.getText() !== query) searchInput.current.replaceText(query); }, [query]);
   if (settings.status !== "ready") return <SettingsRow label={t("routines.title")} hint={settings.status === "loading" ? t("routines.loading") : undefined} error={settings.status === "loading" ? undefined : t("routines.loadError")} />;
-  const bots = settings.values.bots.filter((bot) => !bot.archived && !bot.hostId);
+  const bots = settings.values.bots.filter((bot) => !bot.archived && !bot.hostId && !isProjectBot(bot));
   const search = query.trim().toLocaleLowerCase();
   const matches = bots.filter((bot) => !search || [bot.name, ...bot.routines.map((routine) => `${routine.name} ${routine.prompt}`)].join(" ").toLocaleLowerCase().includes(search));
   const bot = matches.find((bot) => bot.id === selected) ?? matches[0];

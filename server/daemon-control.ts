@@ -2,6 +2,9 @@ import { execFile } from "node:child_process";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { PLUGIN_ID } from "../shared/version";
+import { settingsRpc } from "@getpaseo/plugin";
+import { botSettings, type BotSettingsValues } from "../shared/bot";
 import { createHostClient } from "@getpaseo/client/node";
 
 const execute = promisify(execFile);
@@ -57,6 +60,17 @@ export class DaemonControl {
       throw error;
     });
     return this.client;
+  }
+
+  /** registerSettings exposes reads/subscriptions. Use the same revisioned write RPC as the app. */
+  async writeBotSettings(serverId: string, revision: string, values: BotSettingsValues): Promise<"saved" | "conflict"> {
+    const client = await this.daemon();
+    if ((await client.listHosts()).self.serverId !== serverId) throw new Error("The local Paseo host changed. Reload Bots.");
+    const { write } = settingsRpc(botSettings.id);
+    const input = write.input.parse({ revision, values: JSON.parse(JSON.stringify(botSettings.schema.parse(values))) });
+    const result = write.output.parse(await client.invokePluginRpc(PLUGIN_ID, write.name, input));
+    if (result.status === "invalid") throw new Error(result.error);
+    return result.status;
   }
 
   /** Sets a chat's title, as Paseo's own Rename does. */

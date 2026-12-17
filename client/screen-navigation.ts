@@ -2,9 +2,9 @@ import type { PluginOpenScreenInput, PluginScreenLocation, PluginScreenParams } 
 import type { LibraryTarget } from "./navigation";
 import { newUuid } from "../shared/uuid";
 
-export type BotScreen = "bots" | "bot-chat" | "bot-settings" | "bot-section" | "bot-library" | "bot-library-item" | "bot-teams";
+export type BotScreen = "bots" | "bot-chat" | "bot-settings" | "bot-section" | "bot-library" | "bot-library-item" | "bot-teams" | "bot-projects";
 
-export const BOT_SCREENS: { id: BotScreen; title: "bots" | "screens.chat" | "screens.botSettings" | "screens.library" | "screens.teams" }[] = [
+export const BOT_SCREENS: { id: BotScreen; title: "bots" | "screens.chat" | "screens.botSettings" | "screens.library" | "screens.teams" | "screens.projects" }[] = [
   { id: "bots", title: "bots" },
   { id: "bot-chat", title: "screens.chat" },
   { id: "bot-settings", title: "screens.botSettings" },
@@ -12,6 +12,7 @@ export const BOT_SCREENS: { id: BotScreen; title: "bots" | "screens.chat" | "scr
   { id: "bot-library", title: "screens.library" },
   { id: "bot-library-item", title: "screens.library" },
   { id: "bot-teams", title: "screens.teams" },
+  { id: "bot-projects", title: "screens.projects" },
 ];
 
 /** Layout changes rebuild selection objects but must not invalidate the same in-flight draft. */
@@ -45,6 +46,17 @@ export function pinnedBotScreen(bot: { id: string; name: string }, current: Plug
 const navigationSession = newUuid();
 export function teamMapScreen(): PluginOpenScreenInput {
   return { screenId: "bot-teams", params: { navigationSession } };
+}
+
+export function projectsScreen(options?: { projectId?: string; workspaceId?: string; notice?: string }): PluginOpenScreenInput {
+  return {
+    screenId: "bot-projects",
+    params: {
+      ...(options?.projectId ? { projectId: options.projectId } : {}),
+      ...(options?.workspaceId ? { workspaceId: options.workspaceId } : {}),
+      ...(options?.notice ? { notice: options.notice } : {}),
+    },
+  };
 }
 
 export function resolveBotScreen(screen: BotScreen, params: PluginScreenParams): BotScreen {

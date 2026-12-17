@@ -1,4 +1,4 @@
-import { BOT_LABEL } from "../shared/bot";
+import { BOT_LABEL, type Bot } from "../shared/bot";
 import { isBotWorkspace, isNotBotChat, type BotWorkspaceIdentity } from "../shared/chat";
 import type { PaseoAgent, PaseoApi } from "./paseo";
 import { observeChatActivity } from "./chat-activity";
@@ -6,8 +6,10 @@ import { orderChats } from "../shared/sidebar";
 
 export type BotChat = PaseoAgent & { activityAt: string };
 
+export type BotChatIdentity = BotWorkspaceIdentity & { projectBinding?: Bot["projectBinding"] };
+
 export interface ListBotChatsOptions {
-  bot?: BotWorkspaceIdentity;
+  bot?: BotChatIdentity;
   /** Pre-resolved workspace IDs belonging to this bot so callers can share one workspaces.list query. */
   workspaceIds?: readonly string[];
 }
@@ -74,6 +76,23 @@ export async function listBotChats(
   options?: ListBotChatsOptions,
 ): Promise<BotChat[]> {
   const agents = new Map<string, PaseoAgent>();
+  const projectBinding = options?.bot?.projectBinding;
+  if (projectBinding) {
+    if (!projectBinding.enabled) return [];
+    await collectAgentPages(
+      api,
+      { labels: { [BOT_LABEL]: botId }, includeBackground: true },
+      signal,
+      agents,
+      (agent) => !agent.internal && !isNotBotChat(agent.labels) && agent.workspaceId === projectBinding.workspaceId,
+    );
+    return orderChats(
+      [...agents.values()]
+        .filter((agent) => !agent.archivedAt)
+        .map((agent) => ({ ...agent, activityAt: observeChatActivity(host, agent) })),
+      "activity",
+    );
+  }
   await collectAgentPages(api, { labels: { [BOT_LABEL]: botId }, includeBackground: true }, signal, agents);
 
   const workspaceIds = await resolveBotWorkspaceIds(api, botId, signal, options);

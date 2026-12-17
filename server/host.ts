@@ -104,11 +104,16 @@ export class BotsHost {
    * does), else its bot's dedicated workspace for ordinary, unlabeled chats.
    */
   async botIdForAgent(
-    agent: { internal?: boolean; labels?: Record<string, string>; workspaceId?: string | null },
+    agent: { internal?: boolean; labels?: Record<string, string>; workspaceId?: string | null; cwd?: string },
     paseo: PaseoApi | null = this.paseo,
   ): Promise<string | null> {
     const labeled = agent.labels?.[BOT_LABEL];
-    if (labeled) return labeled;
+    if (labeled) {
+      const bot = await this.bot(labeled);
+      if (bot?.projectBinding && (agent.internal || isNotBotChat(agent.labels) || bot.hostId !== null ||
+          agent.workspaceId !== bot.projectBinding.workspaceId || agent.cwd !== bot.cwd)) return null;
+      return labeled;
+    }
     if (agent.internal || isNotBotChat(agent.labels)) return null;
     return this.botIdFromWorkspace(agent, paseo);
   }

@@ -8,6 +8,7 @@ import { exportTeamRpc, importTeamRpc } from "../../shared/rpc";
 import { errorText } from "../native";
 import { Button, CardNote, FormTextArea, SheetActions } from "../panel/controls";
 import { useBotSettings } from "../useBotSettings";
+import { isProjectBot } from "../project-bots";
 import { useStrings } from "../i18n";
 import { teamStrings } from "../i18n/teams";
 
@@ -18,7 +19,7 @@ export function TeamFileDialog({ colors, onClose }: { colors: Colors; onClose():
   const { settings, commit } = useBotSettings();
   return <Modal title={t("teamFile")} open onOpenChange={(open) => !open && onClose()}>
     <Modal.Content>
-      {settings.status === "ready" ? <TeamFileForm colors={colors} bots={settings.values.bots.filter((bot) => !bot.archived)} groups={settings.values.groups ?? []} commit={commit} /> : <CardNote colors={colors} text={settings.status === "loading" ? t("file.loadingBots") : t("file.unreadable")} loading={settings.status === "loading"} />}
+      {settings.status === "ready" ? <TeamFileForm colors={colors} bots={settings.values.bots.filter((bot) => !bot.archived && !isProjectBot(bot))} groups={settings.values.groups ?? []} commit={commit} /> : <CardNote colors={colors} text={settings.status === "loading" ? t("file.loadingBots") : t("file.unreadable")} loading={settings.status === "loading"} />}
     </Modal.Content>
   </Modal>;
 }

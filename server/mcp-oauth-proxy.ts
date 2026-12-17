@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { MCP_NAME, RESERVED_MCP_NAMES, type McpServerConfig } from "../shared/bot";
 import type { BotsHost } from "./host";
 import { McpOAuth, OAuthNotice } from "./mcp-oauth";
+import { requireProjectBot } from "./project-bots";
 import { rewriteSseEndpoints } from "./mcp-sse";
 import { readBody, type Relay } from "./relay";
 
@@ -41,7 +42,7 @@ export class McpOAuthProxy {
     const values = await this.host.values();
     if (!values) throw new OAuthNotice("Bot settings are unavailable. Try again when they have loaded.");
     const bot = values.bots.find((entry) => entry.id === botId);
-    if (!bot || bot.archived || bot.hostId) return {};
+    if (!bot || bot.archived || bot.hostId || bot.projectBinding?.enabled === false) return {};
     const result: Record<string, McpServerConfig> = {};
     for (const server of values.library?.mcpServers ?? []) {
       if (server.enabled && MCP_NAME.test(server.name) && !RESERVED_MCP_NAMES.includes(server.name) && bot.mcpServerIds.includes(server.id) && server.config.type !== "stdio" && server.config.oauth) result[server.name] = await this.mount(server.id, botId, agentId);
@@ -77,7 +78,7 @@ export class McpOAuthProxy {
       // A probe has a separate credential and can test a server before it is enabled.
       if (botId !== "probe" || agentId !== "probe") {
         const bot = await this.host.bot(botId);
-        if (!bot || bot.archived || bot.hostId || !bot.mcpServerIds.includes(serverId) || !server.enabled) { reply(response, 403, "This bot no longer has access to this MCP server."); return true; }
+        if (!bot || bot.archived || bot.hostId || bot.projectBinding?.enabled === false || !bot.mcpServerIds.includes(serverId) || !server.enabled) { reply(response, 403, "This bot no longer has access to this MCP server."); return true; }
       }
       if (!["GET", "POST", "DELETE"].includes(request.method ?? "")) { response.writeHead(405, { allow: "GET, POST, DELETE" }).end(); return true; }
       const local = new URL(request.url!, `http://127.0.0.1:${request.socket.localPort}`);
@@ -122,7 +123,12 @@ export class McpOAuthProxy {
         if (botId !== "probe" || agentId !== "probe") {
           const current = await this.oauth.server(id);
           const bot = await this.host.bot(botId);
-          if (!bot || bot.archived || bot.hostId || !bot.mcpServerIds.includes(id) || !current.enabled) throw new OAuthNotice("This bot no longer has access to this MCP server.");
+          if (!bot || bot.archived || bot.hostId || bot.projectBinding?.enabled === false || !bot.mcpServerIds.includes(id) || !current.enabled) throw new OAuthNotice("This bot no longer has access to this MCP server.");
+          if (bot.projectBinding) {
+            const values = await this.host.values();
+            const allowed = values && await requireProjectBot(this.host.requirePaseo(), values, bot.id, bot.projectBinding.workspaceId, bot.cwd).catch(() => null);
+            if (!allowed?.mcpServerIds.includes(id)) throw new OAuthNotice("The original project workspace is unavailable.");
+          }
         }
         headers.set("Authorization", `Bearer ${token}`);
         // Never forward credentials through a redirect, even if the destination shares an origin.
