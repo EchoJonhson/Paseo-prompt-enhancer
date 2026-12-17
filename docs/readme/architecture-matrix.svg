@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 396" width="1200" height="396" role="img" aria-label="Dual-Channel Model Connection Matrix — Follow Template, Local CLI Sandbox, and Direct HTTP API">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="396" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#040814"/>
+      <stop offset="55%" stop-color="#0A1229"/>
+      <stop offset="100%" stop-color="#050A18"/>
+    </linearGradient>
+    <linearGradient id="panel" x1="0" y1="0" x2="0" y2="284" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#111C38" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#090F20" stop-opacity="0.96"/>
+    </linearGradient>
+    <pattern id="dots" width="26" height="26" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="0.85" fill="#94A3B8" opacity="0.16"/>
+    </pattern>
+  </defs>
+
+  <rect x="1" y="1" width="1198" height="394" rx="18" fill="url(#bg)" stroke="#334155" stroke-opacity="0.72" stroke-width="1.2"/>
+  <rect x="1" y="1" width="1198" height="394" rx="18" fill="url(#dots)"/>
+
+  <!-- Header Telemetry -->
+  <text x="36" y="36" fill="#A78BFA" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="600" letter-spacing="1.6">
+    02 // DUAL-CHANNEL MODEL CONNECTION MATRIX
+  </text>
+  <text x="1164" y="36" text-anchor="end" fill="#64748B" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" letter-spacing="1">
+    NO AUTO-FALLBACK · SELECTIVE ISOLATION · STRICT SCHEMA GATE
+  </text>
+  <line x1="36" y1="50" x2="1164" y2="50" stroke="#94A3B8" stroke-opacity="0.14"/>
+
+  <!-- Optical Routing Wires: Left -> Middle -->
+  <g fill="none" stroke-width="2">
+    <path d="M 304 212 C 338 212, 338 114, 376 114" stroke="#38BDF8" stroke-opacity="0.75"/>
+    <path d="M 304 212 L 376 212" stroke="#818CF8" stroke-opacity="0.85"/>
+    <path d="M 304 212 C 338 212, 338 314, 376 314" stroke="#34D399" stroke-opacity="0.75"/>
+    <!-- Middle -> Right -->
+    <path d="M 824 114 C 862 114, 862 212, 896 212" stroke="#38BDF8" stroke-opacity="0.75"/>
+    <path d="M 824 212 L 896 212" stroke="#818CF8" stroke-opacity="0.85"/>
+    <path d="M 824 314 C 862 314, 862 212, 896 212" stroke="#34D399" stroke-opacity="0.75"/>
+  </g>
+
+  <!-- Node dots -->
+  <circle cx="304" cy="212" r="4" fill="#E0F2FE"/>
+  <circle cx="376" cy="114" r="3.5" fill="#38BDF8"/>
+  <circle cx="376" cy="212" r="3.5" fill="#818CF8"/>
+  <circle cx="376" cy="314" r="3.5" fill="#34D399"/>
+  <circle cx="824" cy="114" r="3.5" fill="#38BDF8"/>
+  <circle cx="824" cy="212" r="3.5" fill="#818CF8"/>
+  <circle cx="824" cy="314" r="3.5" fill="#34D399"/>
+  <circle cx="896" cy="212" r="4" fill="#6EE7B7"/>
+
+  <!-- LEFT COLUMN: PRISM CORE -->
+  <g transform="translate(36, 74)">
+    <rect width="268" height="284" rx="14" fill="url(#panel)" stroke="#38BDF8" stroke-opacity="0.45"/>
+    <text x="18" y="28" fill="#7DD3FC" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700" letter-spacing="1.2">INPUT // ◇ PRISM CORE</text>
+    <text x="18" y="54" fill="#F8FAFC" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="16" font-weight="700">共享优化引擎</text>
+
+    <rect x="16" y="72" width="236" height="58" rx="10" fill="#060B18" stroke="#1E293B"/>
+    <text x="28" y="94" fill="#38BDF8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">01 · ENTRY ADAPTER</text>
+    <text x="28" y="115" fill="#CBD5E1" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="12">Paseo 官方输入框 / Bots 聊天</text>
+
+    <rect x="16" y="142" width="236" height="64" rx="10" fill="#060B18" stroke="#1E293B"/>
+    <text x="28" y="164" fill="#A78BFA" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">02 · CONTEXT GUARD</text>
+    <text x="28" y="185" fill="#CBD5E1" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="11.5">项目归属核验 · README/AGENTS</text>
+    <text x="28" y="200" fill="#94A3B8" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="11">≤3 审核技能 · ≤4 条对话摘录</text>
+
+    <rect x="16" y="218" width="236" height="50" rx="10" fill="#060B18" stroke="#1E293B"/>
+    <text x="28" y="239" fill="#34D399" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">03 · REQUEST GUARD</text>
+    <text x="28" y="257" fill="#CBD5E1" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="11.5">超时取消 · 过期响应丢弃</text>
+  </g>
+
+  <!-- MIDDLE COLUMN: 3 ROUTING CHANNELS -->
+  <!-- CH-01: FOLLOW TEMPLATE -->
+  <g transform="translate(376, 74)">
+    <rect width="448" height="80" rx="14" fill="url(#panel)" stroke="#38BDF8" stroke-opacity="0.5"/>
+    <rect x="16" y="14" width="104" height="20" rx="10" fill="#38BDF8" fill-opacity="0.16"/>
+    <text x="68" y="28" text-anchor="middle" fill="#7DD3FC" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" font-weight="700">DEFAULT · CH-01</text>
+    <text x="132" y="29" fill="#F8FAFC" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="14.5" font-weight="700">跟随模板（Follow Template）</text>
+    <text x="18" y="53" fill="#CBD5E1" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="11.8">自动继承需求架构师的 Provider、思考强度与本机第三方 CLI 中转配置</text>
+    <text x="18" y="70" fill="#64748B" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8">Priority: Template Model -&gt; User CLI Config -&gt; CLI Default</text>
+  </g>
+
+  <!-- CH-02: LOCAL CLI SANDBOX -->
+  <g transform="translate(376, 169)">
+    <rect width="448" height="88" rx="14" fill="url(#panel)" stroke="#818CF8" stroke-opacity="0.52"/>
+    <rect x="16" y="14" width="76" height="20" rx="10" fill="#818CF8" fill-opacity="0.18"/>
+    <text x="54" y="28" text-anchor="middle" fill="#C4B5FD" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" font-weight="700">CH-02 · CLI</text>
+    <text x="104" y="29" fill="#F8FAFC" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="14.5" font-weight="700">本地 CLI 隔离通道（Codex / Claude Code）</text>
+    <text x="18" y="53" fill="#CBD5E1" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="11.8">选择性读取 ~/.codex/config.toml 或 ~/.claude/settings.json 中转字段</text>
+    <text x="18" y="73" fill="#94A3B8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8">Temp dir isolation · No user MCP/Hooks · Env-only credentials</text>
+  </g>
+
+  <!-- CH-03: DIRECT HTTP API -->
+  <g transform="translate(376, 272)">
+    <rect width="448" height="86" rx="14" fill="url(#panel)" stroke="#34D399" stroke-opacity="0.52"/>
+    <rect x="16" y="14" width="76" height="20" rx="10" fill="#34D399" fill-opacity="0.18"/>
+    <text x="54" y="28" text-anchor="middle" fill="#6EE7B7" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" font-weight="700">CH-03 · API</text>
+    <text x="104" y="29" fill="#F8FAFC" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="14.5" font-weight="700">自定义 API 直连（无需安装 CLI）</text>
+    <text x="18" y="53" fill="#CBD5E1" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.4">OpenAI Responses · Chat Completions · Anthropic Messages</text>
+    <text x="18" y="73" fill="#94A3B8" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="11.3">会话内存密钥（不落盘）或 Daemon 绑定环境变量 · HTTPS / 回环校验</text>
+  </g>
+
+  <!-- RIGHT COLUMN: OUTPUT GATE -->
+  <g transform="translate(896, 74)">
+    <rect width="268" height="284" rx="14" fill="url(#panel)" stroke="#34D399" stroke-opacity="0.48"/>
+    <text x="18" y="28" fill="#6EE7B7" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700" letter-spacing="1.2">OUTPUT // VERIFY GATE</text>
+    <text x="18" y="54" fill="#F8FAFC" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="16" font-weight="700">统一结构化校验与输出</text>
+
+    <rect x="16" y="72" width="236" height="58" rx="10" fill="#051311" stroke="#10B981" stroke-opacity="0.36"/>
+    <text x="28" y="94" fill="#34D399" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">ZOD SCHEMA CHECK</text>
+    <text x="28" y="115" fill="#D1FAE5" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="12">强制结构化解析，异常保底原稿</text>
+
+    <rect x="16" y="142" width="236" height="64" rx="10" fill="#060B18" stroke="#1E293B"/>
+    <text x="28" y="164" fill="#7DD3FC" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">3-WAY STATE ROUTER</text>
+    <text x="28" y="185" fill="#CBD5E1" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="11.8">• 关键问题澄清  • 深度多轮讨论</text>
+    <text x="28" y="201" fill="#CBD5E1" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="11.8">• 可验收优化结果预览</text>
+
+    <rect x="16" y="218" width="236" height="50" rx="10" fill="#060B18" stroke="#1E293B"/>
+    <text x="28" y="239" fill="#C4B5FD" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">HUMAN-IN-THE-LOOP</text>
+    <text x="28" y="257" fill="#CBD5E1" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="11.5">采纳仅替换草稿 · 支持撤销 · 不代发</text>
+  </g>
+</svg>

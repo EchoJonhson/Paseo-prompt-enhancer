@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 326" width="1200" height="326" role="img" aria-label="Signal Refraction Pipeline — From vague prompt to verifiable engineering specification">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="326" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#050914"/>
+      <stop offset="100%" stop-color="#0B1226"/>
+    </linearGradient>
+    <linearGradient id="cardBg" x1="0" y1="0" x2="0" y2="224" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#111B36" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#0A1022" stop-opacity="0.96"/>
+    </linearGradient>
+    <linearGradient id="conduit1" x1="292" y1="184" x2="322" y2="184" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+    <linearGradient id="conduit2" x1="582" y1="184" x2="612" y2="184" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#818CF8"/>
+    </linearGradient>
+    <linearGradient id="conduit3" x1="872" y1="184" x2="902" y2="184" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#818CF8"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#94A3B8" stroke-opacity="0.06" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect x="1" y="1" width="1198" height="324" rx="18" fill="url(#bg)" stroke="#334155" stroke-opacity="0.7" stroke-width="1.2"/>
+  <rect x="1" y="1" width="1198" height="324" rx="18" fill="url(#grid)"/>
+
+  <!-- Header Telemetry Bar -->
+  <text x="36" y="36" fill="#7DD3FC" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="600" letter-spacing="1.6">
+    01 // SIGNAL REFRACTION PIPELINE
+  </text>
+  <text x="1164" y="36" text-anchor="end" fill="#64748B" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" letter-spacing="1">
+    SMART MODE · 交互折射示意（模型实际输出因上下文而异）
+  </text>
+  <line x1="36" y1="50" x2="1164" y2="50" stroke="#94A3B8" stroke-opacity="0.14"/>
+
+  <!-- Optical Connectors between Cards -->
+  <g stroke-width="2.2" fill="none">
+    <line x1="292" y1="184" x2="318" y2="184" stroke="url(#conduit1)"/>
+    <polygon points="323,184 315,179 315,189" fill="#38BDF8"/>
+
+    <line x1="582" y1="184" x2="608" y2="184" stroke="url(#conduit2)"/>
+    <polygon points="613,184 605,179 605,189" fill="#818CF8"/>
+
+    <line x1="872" y1="184" x2="898" y2="184" stroke="url(#conduit3)"/>
+    <polygon points="903,184 895,179 895,189" fill="#34D399"/>
+  </g>
+
+  <!-- CARD 01: RAW DRAFT -->
+  <g transform="translate(36, 72)">
+    <rect width="256" height="224" rx="14" fill="url(#cardBg)" stroke="#F59E0B" stroke-opacity="0.42"/>
+    <rect x="0" y="0" width="256" height="34" rx="14" fill="#F59E0B" fill-opacity="0.1"/>
+    <text x="16" y="22" fill="#FBBF24" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700" letter-spacing="1.2">01 · RAW DRAFT</text>
+    <text x="16" y="60" fill="#F8FAFC" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="15.5" font-weight="700">输入模糊草稿</text>
+
+    <rect x="16" y="76" width="224" height="92" rx="10" fill="#060A16" stroke="#334155" stroke-opacity="0.7"/>
+    <text x="28" y="106" fill="#E2E8F0" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="13.5">“帮我给订单列表</text>
+    <text x="28" y="128" fill="#E2E8F0" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="13.5">加个导出。”</text>
+    <text x="28" y="154" fill="#94A3B8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">Missing: scope · format · fields</text>
+
+    <rect x="16" y="186" width="136" height="22" rx="11" fill="#F59E0B" fill-opacity="0.14"/>
+    <text x="84" y="201" text-anchor="middle" fill="#FCD34D" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" letter-spacing="0.8">AMBIGUITY: HIGH</text>
+  </g>
+
+  <!-- CARD 02: PRISM CLARIFY -->
+  <g transform="translate(326, 72)">
+    <rect width="256" height="224" rx="14" fill="url(#cardBg)" stroke="#38BDF8" stroke-opacity="0.48"/>
+    <rect x="0" y="0" width="256" height="34" rx="14" fill="#38BDF8" fill-opacity="0.12"/>
+    <text x="16" y="22" fill="#7DD3FC" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700" letter-spacing="1.2">02 · PRISM PROBE</text>
+    <text x="16" y="60" fill="#F8FAFC" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="15.5" font-weight="700">关键歧义追问</text>
+
+    <text x="16" y="88" fill="#CBD5E1" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="13">◇ 导出哪些订单范围？</text>
+
+    <rect x="16" y="102" width="102" height="28" rx="8" fill="#0B132B" stroke="#334155"/>
+    <text x="67" y="120" text-anchor="middle" fill="#94A3B8" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="12">当前页</text>
+
+    <rect x="128" y="102" width="112" height="28" rx="8" fill="#0B132B" stroke="#334155"/>
+    <text x="184" y="120" text-anchor="middle" fill="#94A3B8" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="12">勾选项</text>
+
+    <rect x="16" y="138" width="224" height="30" rx="8" fill="#0C4A6E" fill-opacity="0.55" stroke="#38BDF8" stroke-width="1.3"/>
+    <text x="128" y="157" text-anchor="middle" fill="#E0F2FE" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="12.5" font-weight="600">● 全部筛选结果（跨页）</text>
+
+    <rect x="16" y="186" width="146" height="22" rx="11" fill="#38BDF8" fill-opacity="0.15"/>
+    <text x="89" y="201" text-anchor="middle" fill="#7DD3FC" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" letter-spacing="0.8">TARGETED CLARIFY</text>
+  </g>
+
+  <!-- CARD 03: CONSTRAINT LOCK -->
+  <g transform="translate(616, 72)">
+    <rect width="256" height="224" rx="14" fill="url(#cardBg)" stroke="#818CF8" stroke-opacity="0.48"/>
+    <rect x="0" y="0" width="256" height="34" rx="14" fill="#818CF8" fill-opacity="0.12"/>
+    <text x="16" y="22" fill="#C4B5FD" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700" letter-spacing="1.2">03 · CONSTRAINT LOCK</text>
+    <text x="16" y="60" fill="#F8FAFC" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="15.5" font-weight="700">补充范围与边界</text>
+
+    <rect x="16" y="76" width="224" height="92" rx="10" fill="#060A16" stroke="#4338CA" stroke-opacity="0.55"/>
+    <text x="26" y="101" fill="#E2E8F0" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="12">• 选「全部筛选结果」</text>
+    <text x="26" y="125" fill="#E2E8F0" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="12">• 导出 CSV：单号 / 时间 / 实付</text>
+    <text x="26" y="149" fill="#E2E8F0" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="12">• 不改动现有列表与分页行为</text>
+
+    <rect x="16" y="186" width="136" height="22" rx="11" fill="#818CF8" fill-opacity="0.16"/>
+    <text x="84" y="201" text-anchor="middle" fill="#C4B5FD" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" letter-spacing="0.8">SCOPE BOUNDED</text>
+  </g>
+
+  <!-- CARD 04: VERIFIABLE SPEC -->
+  <g transform="translate(906, 72)">
+    <rect width="258" height="224" rx="14" fill="url(#cardBg)" stroke="#34D399" stroke-opacity="0.55"/>
+    <rect x="0" y="0" width="258" height="34" rx="14" fill="#34D399" fill-opacity="0.13"/>
+    <text x="16" y="22" fill="#6EE7B7" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700" letter-spacing="1.2">04 · VERIFIED SPEC</text>
+    <text x="16" y="60" fill="#F8FAFC" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="15.5" font-weight="700">可验收规范预览</text>
+
+    <rect x="16" y="76" width="226" height="92" rx="10" fill="#051311" stroke="#10B981" stroke-opacity="0.45"/>
+    <text x="26" y="100" fill="#ECFDF5" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="11.5">订单列表增加 CSV 导出，沿用当前</text>
+    <text x="26" y="121" fill="#ECFDF5" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="11.5">筛选跨页导出三列，保持原分页。</text>
+    <text x="26" y="146" fill="#6EE7B7" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="11">验收：37条 / 每页20 → 导出37行</text>
+
+    <rect x="16" y="186" width="160" height="22" rx="11" fill="#34D399" fill-opacity="0.16"/>
+    <text x="96" y="201" text-anchor="middle" fill="#6EE7B7" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" letter-spacing="0.8">ADOPT · EDIT · UNDO</text>
+  </g>
+</svg>
