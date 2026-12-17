@@ -1,9 +1,10 @@
+import { PLUGIN_ID } from "../shared/version";
 import { createHash, randomUUID } from "node:crypto";
 import { lstat, mkdir, readdir, readlink, rename, rm, symlink, unlink, writeFile } from "node:fs/promises";
 import { dirname, join, posix, relative, sep } from "node:path";
 import type { LibrarySkill } from "../shared/bot";
 import { parseSkillFrontmatter, parseSkillSource, sanitizeSkillName } from "../shared/skills";
-import { botDataPath, botsHomePath, pluginDataPath } from "./bot-home";
+import { botDataPath, pluginDataPath } from "./bot-home";
 import { atomicWrite, ensureRealDirectory, missingFile, readRegularText, safeFileParts } from "./files";
 
 // The shared skill library: one folder per skill under plugin-data/library/skills.
@@ -31,7 +32,7 @@ async function fetchText(url: string, limit = MAX_FILE_BYTES): Promise<string> {
   const timeout = setTimeout(() => controller.abort(), 20_000);
   timeout.unref();
   try {
-  const response = await fetch(url, { signal: controller.signal, headers: { "User-Agent": "paseo-bots", Accept: "application/vnd.github+json" } });
+  const response = await fetch(url, { signal: controller.signal, headers: { "User-Agent": PLUGIN_ID, Accept: "application/vnd.github+json" } });
   if (!response.ok) throw new Error(`${url} answered ${response.status}.`);
   if (!response.body) throw new Error(`${url} returned an empty response.`);
   const reader = response.body.getReader();
@@ -190,26 +191,6 @@ export async function writeSkill({ id, text }: { id: string; text: string }) {
 export async function deleteSkill({ id }: { id: string }) {
   await changeSkill(id, () => rm(librarySkillPath(id), { recursive: true, force: true }));
   return { ok: true };
-}
-
-/**
- * Before the library, skills lived in each bot's skills folder. Moves them into
- * the library (the first copy of a name wins; later ones stay where they are).
- */
-export async function migrateBotSkills(): Promise<void> {
-  const bots = await readdir(botsHomePath(), { withFileTypes: true }).catch(() => []);
-  for (const bot of bots) {
-    if (!bot.isDirectory()) continue;
-    const skillsDir = join(botsHomePath(), bot.name, "skills");
-    const skills = await readdir(skillsDir, { withFileTypes: true }).catch(() => []);
-    for (const skill of skills) {
-      if (!skill.isDirectory()) continue;
-      const target = librarySkillPath(skill.name);
-      if (await lstat(target).catch(() => null)) continue;
-      await mkdir(librarySkillsPath(), { recursive: true });
-      await rename(join(skillsDir, skill.name), target);
-    }
-  }
 }
 
 /**

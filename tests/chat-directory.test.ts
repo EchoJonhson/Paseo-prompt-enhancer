@@ -17,7 +17,7 @@ describe("bot chat directory", () => {
     const result = await listBotChats({ agents: { list } } as never, "bot-x", abort.signal);
     expect(result.map((item) => item.id)).toEqual(["first", "old"]);
     expect(result[0]?.updatedAt).toBe("2026-11-17");
-    expect(list.mock.calls[1]?.[0]).toMatchObject({ page: { cursor: "next" }, filter: { labels: { "paseo-bots.bot": "bot-x" }, includeBackground: true }, signal: abort.signal });
+    expect(list.mock.calls[1]?.[0]).toMatchObject({ page: { cursor: "next" }, filter: { labels: { "paseo-prompt-enhancer.bot": "bot-x" }, includeBackground: true }, signal: abort.signal });
   });
   it("does not silently truncate on a broken pagination response", async () => {
     const list = vi.fn().mockResolvedValue({ entries: [], pageInfo: { hasMore: true, nextCursor: "same" } });
@@ -45,8 +45,10 @@ describe("bot chat directory", () => {
     const workspaces = {
       list: vi.fn(async () => ({
         entries: [
-          { id: "wks-bot", background: true, projectRootPath: "/data/Bots", workspaceDirectory: "/data/Bots/bot-x", title: "Inbox" },
-          { id: "wks-other", background: true, projectRootPath: "/data/Bots", workspaceDirectory: "/data/Bots/bot-other", title: "Other" },
+          { id: "wks-bot", background: true, projectRootPath: "/data/plugin-data/paseo-prompt-enhancer/shared/Prompt Enhancer", workspaceDirectory: "/data/plugin-data/paseo-prompt-enhancer/shared/Prompt Enhancer/bot-x", title: "Inbox" },
+          { id: "original", projectRootPath: "/data/plugin-data/paseo-bots/shared/Bots", workspaceDirectory: "/data/plugin-data/paseo-bots/shared/Bots/bot-x" },
+          { id: "legacy", workspaceDirectory: "/data/plugin-data/paseo-bot/home/bot-x" },
+          { id: "wks-other", background: true, projectRootPath: "/data/plugin-data/paseo-prompt-enhancer/shared/Prompt Enhancer", workspaceDirectory: "/data/plugin-data/paseo-prompt-enhancer/shared/Prompt Enhancer/bot-other", title: "Other" },
         ],
       })),
     };
@@ -54,7 +56,7 @@ describe("bot chat directory", () => {
       if (filter.labels) {
         return {
           entries: [
-            agent("labeled", "2026-11-16", null, { labels: { "paseo-bots.bot": "bot-x" } }),
+            agent("labeled", "2026-11-16", null, { labels: { "paseo-prompt-enhancer.bot": "bot-x" } }),
           ],
           pageInfo: { hasMore: false },
         };
@@ -62,13 +64,14 @@ describe("bot chat directory", () => {
       expect(filter).toEqual({ workspaceId: "wks-bot", includeBackground: true, excludeSubagents: true });
       return {
         entries: [
-          agent("labeled", "2026-11-18", null, { labels: { "paseo-bots.bot": "bot-x" } }),
+          agent("labeled", "2026-11-18", null, { labels: { "paseo-prompt-enhancer.bot": "bot-x" } }),
           agent("unlabeled", "2026-11-17", null, { labels: {} }),
           agent("subagent", "2026-11-19", null, { labels: { "paseo.parent-agent-id": "parent-1" } }),
           agent("internal-agent", "2026-11-19", null, { internal: true, labels: {} }),
-          agent("auto-rename", "2026-11-19", null, { labels: { "paseo-bots.helper": "auto-rename" } }),
+          agent("auto-rename", "2026-11-19", null, { labels: { "paseo-prompt-enhancer.helper": "auto-rename" } }),
           agent("unlabeled-archived", "2026-11-19", "2026-11-19", { labels: {} }),
-          agent("foreign-bot", "2026-11-19", null, { labels: { "paseo-bots.bot": "bot-other" } }),
+          agent("other-plugin", "2026-11-19", null, { labels: { "paseo-bots.bot": "bot-x" } }),
+          agent("foreign-bot", "2026-11-19", null, { labels: { "paseo-prompt-enhancer.bot": "bot-other" } }),
         ],
         pageInfo: { hasMore: false },
       };
@@ -82,13 +85,13 @@ describe("bot chat directory", () => {
   it("still returns unlabeled workspace chats when all labeled chats are archived or absent", async () => {
     const workspaces = {
       list: vi.fn(async () => ({
-        entries: [{ id: "wks-bot", background: true, projectRootPath: "/data/Bots", workspaceDirectory: "/data/Bots/bot-x", title: "Inbox" }],
+        entries: [{ id: "wks-bot", background: true, projectRootPath: "/data/plugin-data/paseo-prompt-enhancer/shared/Prompt Enhancer", workspaceDirectory: "/data/plugin-data/paseo-prompt-enhancer/shared/Prompt Enhancer/bot-x", title: "Inbox" }],
       })),
     };
     const list = vi.fn(async ({ filter }: { filter: Record<string, unknown> }) => {
       if (filter.labels) {
         return {
-          entries: [agent("old-labeled", "2026-11-10", "2026-11-11", { labels: { "paseo-bots.bot": "bot-x" } })],
+          entries: [agent("old-labeled", "2026-11-10", "2026-11-11", { labels: { "paseo-prompt-enhancer.bot": "bot-x" } })],
           pageInfo: { hasMore: false },
         };
       }
@@ -135,7 +138,7 @@ describe("bot chat directory", () => {
   it("falls back to labeled chats if listing workspaces fails", async () => {
     const workspaces = { list: vi.fn(async () => { throw new Error("offline"); }) };
     const list = vi.fn(async () => ({
-      entries: [agent("labeled-only", "2026-11-16", null, { labels: { "paseo-bots.bot": "bot-x" } })],
+      entries: [agent("labeled-only", "2026-11-16", null, { labels: { "paseo-prompt-enhancer.bot": "bot-x" } })],
       pageInfo: { hasMore: false },
     }));
 

@@ -9,8 +9,8 @@ const MemoryFileName = z.string().regex(/^[A-Za-z0-9 ._-]+\.md$/);
 const SkillName = z.string().max(128).regex(/^[A-Za-z0-9._-]+$/).refine((id) => id !== "." && id !== "..", "Invalid skill name");
 
 /**
- * Creates (if needed) the Bots project folder and this bot's folder inside it.
- * `root` backs the Bots project, `path` the bot's workspace.
+ * Creates (if needed) the Prompt Enhancer project folder and this bot's folder inside it.
+ * `root` backs the Prompt Enhancer project, `path` the bot's workspace.
  */
 export const ensureBotHomeRpc = defineRpc({
   name: "bots.ensure-home",

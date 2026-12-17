@@ -1,9 +1,10 @@
+import { PLUGIN_ID, PLUGIN_NAME } from "./version";
 import { TEAM_MANAGER_ENABLED } from "./project-bots";
 import type { WireAttachment } from "./attachments";
 import { BOT_LABEL, buildAgentConfig, defaultModelId, type AutoRename, type Bot, type Library, type PluginServers } from "./bot";
 
 /** Label on chats started by a routine, carrying the routine id. */
-export const ROUTINE_LABEL = "paseo-bots.routine";
+export const ROUTINE_LABEL = `${PLUGIN_ID}.routine`;
 /** Longest title Paseo accepts (protocol/agent-title-limits.ts). */
 const MAX_TITLE_CHARS = 200;
 
@@ -16,7 +17,7 @@ export function displayTitle(title: string | null | undefined): string {
 export interface BotPlacement {
   /** The bot's own folder: its workspace's working folder. */
   path: string;
-  /** Folder of the shared Bots project, or null when the bot has its own working folder. */
+  /** Folder of the shared Prompt Enhancer project, or null when the bot has its own working folder. */
   projectRoot: string | null;
 }
 
@@ -31,11 +32,11 @@ export function isSubagentLabels(labels: Record<string, string> | null | undefin
 }
 
 /** Label on short-lived agents Bots runs for itself (Auto-rename's title agent). They're never chats. */
-export const HELPER_LABEL = "paseo-bots.helper";
+export const HELPER_LABEL = `${PLUGIN_ID}.helper`;
 
-/** Agents in a bot's workspace that aren't its chats: delegated subagents and Bots' own helpers. */
+/** Exclude helpers, subagents and chats owned by the original plugin even in a shared custom folder. */
 export function isNotBotChat(labels: Record<string, string> | null | undefined): boolean {
-  return isSubagentLabels(labels) || !!labels?.[HELPER_LABEL];
+  return isSubagentLabels(labels) || !!labels?.[HELPER_LABEL] || Object.keys(labels ?? {}).some((key) => /^paseo-bots?\./.test(key));
 }
 
 export type BotWorkspaceIdentity = Pick<Bot, "id" | "name" | "cwd" | "chatWorkspace" | "projectBinding">;
@@ -50,8 +51,7 @@ export interface BotWorkspaceCandidate {
 
 /**
  * Whether a Paseo workspace belongs exclusively to this bot:
- * - Managed-folder bot (no custom `cwd`): its workspace directory sits at `<projectRoot>/<bot.id>`
- *   (matches both background and visible workspaces, plus legacy `Bots`/`home` folders).
+ * - Managed-folder bot (no custom `cwd`): only a workspace in this plugin's managed project can match.
  * - Custom-folder bot (`bot.cwd` set): matches `bot.cwd`, the bot's title, and either a background
  *   workspace (owned by Bots) or a visible workspace when `chatWorkspace === "visible"`.
  */
@@ -65,13 +65,8 @@ export function isBotWorkspace(workspace: BotWorkspaceCandidate, bot: BotWorkspa
     return modeMatches && dir === normalize(bot.cwd) && workspace.title === bot.name;
   }
   const root = normalize(workspace.projectRootPath);
-  if (root && root !== dir) {
-    return dir === `${root}/${bot.id}` || dir === `${root}\\${bot.id}`;
-  }
-  const segments = dir.split(/[\\/]/).filter(Boolean);
-  const parent = segments[segments.length - 2];
-  const tail = segments[segments.length - 1];
-  return tail === bot.id && (parent === "Bots" || parent === "home");
+  if (root && root !== dir && dir !== `${root}/${bot.id}` && dir !== `${root}\\${bot.id}`) return false;
+  return dir.replace(/\\/g, "/").endsWith(`/plugin-data/${PLUGIN_ID}/shared/${PLUGIN_NAME}/${bot.id}`);
 }
 
 // The part of Paseo's API these helpers use. Shared code may only import the plugin SDK's
@@ -127,7 +122,7 @@ export interface ChatApi {
 }
 
 /**
- * The Bots project: one Paseo project for the plugin, one workspace per bot.
+ * The Prompt Enhancer project: one Paseo project for the plugin, one workspace per bot.
  * Paseo registers a project the first time a folder is opened; that opening
  * also creates a workspace for the project folder itself, which is archived so
  * the project only lists bot workspaces.
@@ -138,7 +133,7 @@ async function botsProjectId(api: ChatApi, root: string): Promise<string> {
   if (existing) return existing.projectId;
   const rootWorkspace = await api.workspaces.open(root);
   const snapshot = rootWorkspace.current() ?? (await rootWorkspace.refresh());
-  if (!snapshot) throw new Error("Paseo didn't register the Bots project.");
+  if (!snapshot) throw new Error("Paseo didn't register the Prompt Enhancer project.");
   await rootWorkspace.archive().catch(() => undefined);
   return snapshot.projectId;
 }

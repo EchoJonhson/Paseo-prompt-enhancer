@@ -132,7 +132,7 @@ describe("chat title", () => {
     const createInput = create.mock.calls[0]![0];
     expect(createInput.background).toBe(true);
     // Only the helper label: never BOT_LABEL, and the bot's chat lists skip helpers in its workspace.
-    expect(createInput.labels).toEqual({ "paseo-bots.helper": "auto-rename" });
+    expect(createInput.labels).toEqual({ "paseo-prompt-enhancer.helper": "auto-rename" });
     expect(createInput.config.provider).toBe("claude/haiku");
     expect(createInput.cwd).toBe("/bots/inbox");
     expect(daemon.deleteAgent).toHaveBeenCalledWith(createInput.agentId);
@@ -151,9 +151,9 @@ describe("chat title", () => {
 
   it("titles an unlabeled chat in a bot's dedicated workspace", async () => {
     const { paseo, create } = fakePaseo({
-      agent: { id: "chat-unlabeled", cwd: "/data/Bots/bot-1", workspaceId: "wks-1", labels: {} },
+      agent: { id: "chat-unlabeled", cwd: "/data/plugin-data/paseo-prompt-enhancer/shared/Prompt Enhancer/bot-1", workspaceId: "wks-1", labels: {} },
       workspaces: {
-        "wks-1": { id: "wks-1", background: true, projectRootPath: "/data/Bots", workspaceDirectory: "/data/Bots/bot-1", title: "Inbox" },
+        "wks-1": { id: "wks-1", background: true, projectRootPath: "/data/plugin-data/paseo-prompt-enhancer/shared/Prompt Enhancer", workspaceDirectory: "/data/plugin-data/paseo-prompt-enhancer/shared/Prompt Enhancer/bot-1", title: "Inbox" },
       },
     });
     const host = fakeHost([makeBot({ id: "bot-1", name: "Inbox", provider: "claude", model: null })]);
@@ -169,9 +169,9 @@ describe("chat title", () => {
 
   it("refuses a helper agent in a bot's dedicated workspace", async () => {
     const { paseo, create } = fakePaseo({
-      agent: { id: "helper-1", cwd: "/data/Bots/bot-1", workspaceId: "wks-1", labels: { "paseo-bots.helper": "auto-rename" } },
+      agent: { id: "helper-1", cwd: "/data/plugin-data/paseo-prompt-enhancer/shared/Prompt Enhancer/bot-1", workspaceId: "wks-1", labels: { "paseo-prompt-enhancer.helper": "auto-rename" } },
       workspaces: {
-        "wks-1": { id: "wks-1", background: true, projectRootPath: "/data/Bots", workspaceDirectory: "/data/Bots/bot-1", title: "Inbox" },
+        "wks-1": { id: "wks-1", background: true, projectRootPath: "/data/plugin-data/paseo-prompt-enhancer/shared/Prompt Enhancer", workspaceDirectory: "/data/plugin-data/paseo-prompt-enhancer/shared/Prompt Enhancer/bot-1", title: "Inbox" },
       },
     });
     const host = fakeHost([makeBot({ id: "bot-1", name: "Inbox", provider: "claude", model: null })]);

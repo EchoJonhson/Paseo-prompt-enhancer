@@ -17,7 +17,7 @@ let fixture: Awaited<ReturnType<typeof oauthFixture>>;
 let oauth: McpOAuth; let proxy: McpOAuthProxy; let relay: Relay;
 let libraryServer: LibraryMcpServer;
 let host: ReturnType<typeof fakeHost>;
-const file = () => join(directory, "plugin-data/paseo-bots/mcp-oauth.json");
+const file = () => join(directory, "plugin-data/paseo-prompt-enhancer/mcp-oauth.json");
 beforeEach(async () => {
   const root = process.env.HS_TEMP || join(process.env.HOME!, "Temp"); await mkdir(root, { recursive: true });
   directory = await mkdtemp(join(root, "paseo-mcp-oauth-test-")); previous = process.env.PASEO_HOME; process.env.PASEO_HOME = directory;
@@ -314,7 +314,7 @@ describe("public Paseo launch and permission hooks", () => {
     const bot = (await host.values())!.bots[0]!;
     const saved = buildAgentConfig(bot, (await host.values())!.library!, "model", "");
     expect(saved.mcpServers).toBeUndefined();
-    const request = { agentId: "agent-1", labels: { "paseo-bots.bot": bot.id }, purpose: "interactive", mcpServers: { other: { type: "http", url: "https://other.example/mcp" } } } as unknown as PluginSessionOpenRequest;
+    const request = { agentId: "agent-1", labels: { "paseo-prompt-enhancer.bot": bot.id }, purpose: "interactive", mcpServers: { other: { type: "http", url: "https://other.example/mcp" } } } as unknown as PluginSessionOpenRequest;
     const open = hooks.get("agent.open.before")! as (event: { request: PluginSessionOpenRequest }, context: { paseo: unknown }) => Promise<PluginSessionOpenRequest | undefined>;
     const result = await open({ request }, { paseo: {} });
     expect(Object.keys(result!.mcpServers)).toEqual(["other", "fixture"]);

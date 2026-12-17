@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { lstat, stat } from "node:fs/promises";
-import { isAbsolute, resolve, sep } from "node:path";
+import { dirname, isAbsolute, resolve, sep } from "node:path";
 import type { PluginHookEvents, PluginServerContext } from "@getpaseo/plugin/server";
 import { BOT_LABEL, BotSchema, SOUL_MAX_BYTES, type Bot, type BotSettingsValues } from "../shared/bot";
 import { isBotWorkspace, isNotBotChat, matchesProjectWorkspace, ROUTINE_LABEL } from "../shared/chat";
@@ -25,10 +25,16 @@ const unavailable = () => new Error("The project or workspace is unavailable or 
 const disabled = () => new Error("Prompt Architect is disabled for this project.");
 const digest = (...parts: unknown[]) => createHash("sha256").update(JSON.stringify(parts)).digest("hex");
 
+// Managed workspaces from this or another plugin are private data, not user projects.
+function visibleDirectory(path: string | undefined | null) {
+  if (!path || !isAbsolute(path)) return false;
+  const root = resolve(path);
+  const data = dirname(resolve(pluginDataPath()));
+  return root !== data && !root.startsWith(data + sep);
+}
+
 function projectVisible(project: Project) {
-  const root = project.projectRootPath;
-  const data = resolve(pluginDataPath());
-  return !!project.projectId && !!root && isAbsolute(root) && resolve(root) !== data && !resolve(root).startsWith(data + sep);
+  return !!project.projectId && visibleDirectory(project.projectRootPath);
 }
 
 async function hostId(api: PaseoApi) {
@@ -67,7 +73,7 @@ async function currentProject(api: PaseoApi, serverId: string, projectId: string
 async function currentWorkspace(api: PaseoApi, project: Project, workspaceId: string, snapshot?: Workspace) {
   const workspace = snapshot ?? await api.workspaces.ref(workspaceId).refresh();
   const path = workspace?.workspaceDirectory;
-  if (!workspace || !path || !matchesProjectWorkspace(project, workspace, workspaceId, path)) throw unavailable();
+  if (!workspace || !path || !visibleDirectory(path) || !matchesProjectWorkspace(project, workspace, workspaceId, path)) throw unavailable();
   return { workspace, path, identity: digest(workspace.createdAt ?? null, await directoryIdentity(path)) };
 }
 
@@ -205,7 +211,7 @@ export class ProjectBots {
         return {
           projectId, name: project.projectDisplayName || project.projectRootPath,
           enabled: !!enabled && !!scope && sameScope(enabled, scope),
-          workspaces: entries.filter((item) => matchesProjectWorkspace(project, item, item.id, item.workspaceDirectory ?? ""))
+          workspaces: entries.filter((item) => visibleDirectory(item.workspaceDirectory) && matchesProjectWorkspace(project, item, item.id, item.workspaceDirectory ?? ""))
             .map((item) => ({ workspaceId: item.id, name: item.title || item.name || item.workspaceDirectory!, directory: item.workspaceDirectory! })),
         };
       })),

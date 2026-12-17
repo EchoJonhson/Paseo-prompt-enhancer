@@ -1,3 +1,4 @@
+import { PLUGIN_ID } from "../shared/version";
 import type { PluginHookEvents, PluginServerContext } from "@getpaseo/plugin/server";
 import { replyNotification } from "../shared/notify";
 import { chatRenameRpc, chatSeenRpc, chatSuggestTitleRpc } from "../shared/rpc";
@@ -84,7 +85,7 @@ export class ChatControls {
     });
     if (!notification) return;
     const result = await this.notifier.send(notification).catch((error: unknown) => ({ status: `failed: ${error instanceof Error ? error.message : String(error)}` }));
-    console.log(`[paseo-bots] Reply notification for ${bot.name}: ${result.status}`);
+    console.log(`[${PLUGIN_ID}] Reply notification for ${bot.name}: ${result.status}`);
   }
 
   /** Paseo notifies for agents in visible workspaces itself; only background ones need us. */

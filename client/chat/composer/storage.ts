@@ -17,7 +17,7 @@ export function useDeviceStorage(): DeviceStore {
   const toast = useToast();
   let store = stores.get(paseo);
   if (!store) {
-    store = new DeviceStore((key) => key.startsWith("@paseo-bots:") ? readWebStorage(key) : null);
+    store = new DeviceStore((key) => key.startsWith("@paseo-prompt-enhancer:") ? readWebStorage(key) : null);
     stores.set(paseo, store);
   }
   const current = store;

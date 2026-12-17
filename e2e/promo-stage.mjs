@@ -17,7 +17,7 @@ fs.mkdirSync(out, { recursive: true });
 const bin = path.join(here, "node_modules", ".bin");
 const env = await startScriptedEnv({
   pluginSource: path.join(here, "node_modules", "paseo-scripted-provider"),
-  extraPlugins: [{ source: plugin, id: "paseo-bots" }],
+  extraPlugins: [{ source: plugin, id: "paseo-prompt-enhancer" }],
   script: JSON.parse(fs.readFileSync(path.join(here, "script.json"), "utf8")),
   keep: true,
   extraEnv: { PATH: `${bin}${path.delimiter}${process.env.PATH}`, PASEO_WEB_UI_ENABLED: "true" },

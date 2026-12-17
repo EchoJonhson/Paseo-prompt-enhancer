@@ -1,3 +1,4 @@
+import { PLUGIN_ID } from "../shared/version";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { lastTurn } from "../shared/activity";
 import { BOT_LABEL } from "../shared/bot";
@@ -11,7 +12,7 @@ export async function publishHandoff(paseo: PaseoApi, card: HandoffCard): Promis
   try {
     const data = HandoffCardSchema.parse(card);
     await paseo.agents.ref(card.requesterAgentId).timeline.append({ type: "plugin", id: `handoff:${card.targetAgentId}`, ...HANDOFF_CARD, data: { ...data } });
-  } catch (error) { console.error("paseo-bots: could not display a bot handoff", error); }
+  } catch (error) { console.error(`${PLUGIN_ID}: could not display a bot handoff`, error); }
 }
 
 /** Match check_chat's bot ownership so later requests cannot invalidate earlier handoff cards. */
@@ -37,13 +38,13 @@ export async function handoffStatus(host: BotsHost, requesterAgentId: string, ta
 export function registerHandoffs(server: PluginServerContext, host: BotsHost): () => Promise<void> {
   const notifications = new HandoffNotifications(host);
   const detachHandoffs = host.attachHandoffs(notifications);
-  const retry = () => { if (host.paseo) void notifications.retry().catch((error: unknown) => console.error("paseo-bots: could not retry bot completion updates", error)); };
+  const retry = () => { if (host.paseo) void notifications.retry().catch((error: unknown) => console.error(`${PLUGIN_ID}: could not retry bot completion updates`, error)); };
   const detach = host.onAttach(retry);
   const timer = setInterval(retry, 30_000);
   timer.unref();
   server.addHook("agent.turn.after", async (event, context) => {
     host.attach(context.paseo);
-    await notifications.finished(event, context.paseo).catch((error: unknown) => console.error("paseo-bots: could not notify the requesting chat", error));
+    await notifications.finished(event, context.paseo).catch((error: unknown) => console.error(`${PLUGIN_ID}: could not notify the requesting chat`, error));
     retry();
   });
   server.handle(handoffStatusRpc, async ({ requesterAgentId, targetAgentId }, context) => {

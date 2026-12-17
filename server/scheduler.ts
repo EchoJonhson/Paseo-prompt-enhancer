@@ -1,3 +1,4 @@
+import { PLUGIN_ID } from "../shared/version";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { mkdir, readFile, writeFile, rename, rm } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -414,7 +415,7 @@ export class RoutineScheduler {
       const current = (await this.status()).routines[routine.id]?.runs.find((entry) => entry.id === run.id) ?? run;
       const data: RoutineRunCard = { routineName: routine.name, trigger: current.trigger, scheduledFor: current.scheduledFor, status: current.status, agentId: current.agentId, output: current.output, error: current.error };
       await paseo.agents.ref(chatId).timeline.append({ type: "plugin", id: current.id, ...ROUTINE_RUN_CARD, data: { ...data } });
-    }).catch((error: unknown) => console.error("paseo-bots: couldn't post a routine result", error));
+    }).catch((error: unknown) => console.error(`${PLUGIN_ID}: couldn't post a routine result`, error));
     this.projections.set(key, task);
     await task;
     if (this.projections.get(key) === task) this.projections.delete(key);
@@ -448,7 +449,7 @@ export class RoutineScheduler {
         }
       }
     } catch (error) {
-      console.error("paseo-bots: routine tick failed", error);
+      console.error(`${PLUGIN_ID}: routine tick failed`, error);
     } finally {
       this.ticking = false;
     }

@@ -4,6 +4,7 @@ import { defineStrings } from "../i18n";
 export const navStrings = defineStrings({
   resources: {
     en: {
+      pluginName: "Prompt Enhancer",
       bots: "Bots",
       backToBots: "Back to Bots",
       routines: "Routines",
@@ -31,6 +32,7 @@ export const navStrings = defineStrings({
       },
     },
     "zh-CN": {
+      pluginName: "提示词优化",
       bots: "机器人",
       backToBots: "返回机器人",
       routines: "例行任务",

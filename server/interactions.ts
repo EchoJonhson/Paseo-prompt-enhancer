@@ -1,3 +1,4 @@
+import { PLUGIN_ID } from "../shared/version";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -70,7 +71,7 @@ export class InteractionStore {
         catch (error) {
           // Leave the file in place. Direct access fails closed; an idempotent
           // create cannot overwrite a record the owner may need to recover.
-          console.error(`paseo-bots: could not read interactive card ${name}`, error);
+          console.error(`${PLUGIN_ID}: could not read interactive card ${name}`, error);
           return null;
         }
       }));
@@ -95,7 +96,7 @@ export class InteractionStore {
 
   /** A failed projection must never make a successfully delivered answer look unsent. */
   private async publishQuietly(card: Interaction, paseo: PaseoApi): Promise<void> {
-    await this.publish(card, paseo).catch((error: unknown) => console.error("paseo-bots: could not update an interactive card", error));
+    await this.publish(card, paseo).catch((error: unknown) => console.error(`${PLUGIN_ID}: could not update an interactive card`, error));
   }
 
   async create(input: { botId: string; agentId: string; spec: InteractionSpec; key?: string }, paseo: PaseoApi): Promise<Interaction> {
@@ -152,7 +153,7 @@ export class InteractionStore {
       for (let pages = 0; ; pages++) {
         if (page.error) throw new Error(page.error);
         for (const { item } of page.entries) {
-          if (item.type !== "plugin" || item.pluginId !== "paseo-bots" || item.kind !== INTERACTION_CARD.kind || item.version !== INTERACTION_CARD.version) continue;
+          if (item.type !== "plugin" || item.pluginId !== PLUGIN_ID || item.kind !== INTERACTION_CARD.kind || item.version !== INTERACTION_CARD.version) continue;
           const parsed = InteractionSchema.safeParse(item.data);
           if (parsed.success && wanted.has(parsed.data.id)) projected.set(parsed.data.id, JSON.stringify(parsed.data));
         }
@@ -245,7 +246,7 @@ export function registerInteractions(server: PluginServerContext, host: BotsHost
     host.attach(context.paseo);
     // send() may await this hook while respond owns the card lock. Recovery
     // must be detached from that send, or the two operations wait on each other.
-    if (!stopped) void host.botIdOf(agent.id).then((botId) => botId && !stopped ? interactions.restore(agent.id, host) : undefined).catch((error: unknown) => console.error("paseo-bots: could not restore interactive cards", error));
+    if (!stopped) void host.botIdOf(agent.id).then((botId) => botId && !stopped ? interactions.restore(agent.id, host) : undefined).catch((error: unknown) => console.error(`${PLUGIN_ID}: could not restore interactive cards`, error));
   };
   server.addHook("agent.turn.before", recover);
   server.addHook("agent.turn.after", recover);
@@ -255,9 +256,9 @@ export function registerInteractions(server: PluginServerContext, host: BotsHost
   const prune = (state: Awaited<ReturnType<typeof host.settings.read>>) => {
     if (stopped || state.status !== "ready") return;
     void interactions.pruneDeletedBots(new Set(state.values.bots.map((bot) => bot.id)))
-      .catch((error: unknown) => console.error("paseo-bots: could not prune deleted bots' interactive cards", error));
+      .catch((error: unknown) => console.error(`${PLUGIN_ID}: could not prune deleted bots' interactive cards`, error));
   };
   const unsubscribe = host.settings.subscribe((state) => { observedUpdate = true; prune(state); });
-  void host.settings.read().then((state) => { if (!observedUpdate) prune(state); }).catch((error: unknown) => console.error("paseo-bots: could not read bots for card retention", error));
+  void host.settings.read().then((state) => { if (!observedUpdate) prune(state); }).catch((error: unknown) => console.error(`${PLUGIN_ID}: could not read bots for card retention`, error));
   return () => { stopped = true; unsubscribe(); };
 }

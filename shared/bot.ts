@@ -1,3 +1,4 @@
+import { PLUGIN_ID } from "./version";
 import { PROJECT_BOUNDARY, ProjectAccessSchema, ProjectBindingSchema, ProjectTemplateSchema } from "./project-bots";
 import { EnhanceSettingsSchema } from "./enhance";
 import { validTimeZone } from "./routine-time";
@@ -10,7 +11,7 @@ import { renderPlaybooks } from "./playbooks";
 import { MAX_MESSAGE_BOOKMARKS, MessageBookmarkSchema } from "./bookmarks";
 
 /** Agent label carrying the bot id. Chats are found by filtering on it. */
-export const BOT_LABEL = "paseo-bots.bot";
+export const BOT_LABEL = `${PLUGIN_ID}.bot`;
 
 const StringRecord = z.record(z.string(), z.string());
 

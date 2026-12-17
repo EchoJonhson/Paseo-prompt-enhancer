@@ -56,7 +56,7 @@ describe("the routine scheduler", () => {
   beforeAll(async () => {
     const temporary = process.env.HS_TEMP || join(homedir(), "Temp");
     await mkdir(temporary, { recursive: true });
-    home = await mkdtemp(join(temporary, "paseo-bots-scheduler-"));
+    home = await mkdtemp(join(temporary, "paseo-prompt-enhancer-scheduler-"));
     process.env.PASEO_HOME = home;
   });
   afterAll(async () => {
@@ -218,7 +218,7 @@ describe("the routine scheduler", () => {
       const restarted = new RoutineScheduler(f.host, f.relay, { autoStart: false });
       try {
         expect((await restarted.runNow("bot-r", "rt-receipt", "same-request")).run.id).toBe(first.id);
-        const path = join(home, "plugin-data", "paseo-bots", "routines.json");
+        const path = join(home, "plugin-data", "paseo-prompt-enhancer", "routines.json");
         const records = JSON.parse(await readFile(path, "utf8"));
         records["rt-receipt"].runs = [];
         await writeFile(path, JSON.stringify(records));
@@ -229,7 +229,7 @@ describe("the routine scheduler", () => {
   });
 
   async function cancelFixture(id: string, permission = false) {
-    const agent = { status: permission ? "idle" : "running", archivedAt: null as string | null, labels: { "paseo-bots.bot": "bot-r", "paseo-bots.routine": id }, pendingPermissions: permission ? [{ id: "permission-1" }] : [] };
+    const agent = { status: permission ? "idle" : "running", archivedAt: null as string | null, labels: { "paseo-prompt-enhancer.bot": "bot-r", "paseo-prompt-enhancer.routine": id }, pendingPermissions: permission ? [{ id: "permission-1" }] : [] };
     const f = await fixture(id, agent);
     const reload = vi.fn(async () => { agent.status = "idle"; return { agent }; });
     const respondToPermission = vi.fn(async (_input: unknown) => { agent.pendingPermissions = []; agent.status = "idle"; });
@@ -291,10 +291,10 @@ describe("the routine scheduler", () => {
       const { run } = await f.scheduler.runNow("bot-r", "rt-cancel-errors");
       await expect(f.scheduler.cancelRun("another-bot", "rt-cancel-errors", run.id)).rejects.toThrow("Routine not found");
       await expect(f.scheduler.cancelRun("bot-r", "rt-cancel-errors", "unknown")).rejects.toThrow("retained history");
-      f.agent.labels["paseo-bots.bot"] = "another-bot";
+      f.agent.labels["paseo-prompt-enhancer.bot"] = "another-bot";
       await expect(f.scheduler.cancelRun("bot-r", "rt-cancel-errors", run.id)).rejects.toThrow("original chat");
       expect(f.reload).not.toHaveBeenCalled();
-      f.agent.labels["paseo-bots.bot"] = "bot-r";
+      f.agent.labels["paseo-prompt-enhancer.bot"] = "bot-r";
       f.reload.mockRejectedValueOnce(new Error("Host disconnected"));
       await expect(f.scheduler.cancelRun("bot-r", "rt-cancel-errors", run.id)).rejects.toThrow("Host disconnected");
       expect((await f.scheduler.status()).routines["rt-cancel-errors"]!.runs[0]!.status).toBe("running");
@@ -344,7 +344,7 @@ describe("the routine scheduler", () => {
 
   it("retains active runs when recording missed scheduled occurrences", async () => {
     const f = await fixture("rt-retain-missed");
-    const path = join(home, "plugin-data", "paseo-bots", "routines.json");
+    const path = join(home, "plugin-data", "paseo-prompt-enhancer", "routines.json");
     const old = new Date(Date.now() - 48 * 3_600_000).toISOString();
     const own = (await f.host.bot("bot-r"))!.routines[0]!;
     own.schedule = { kind: "interval", minutes: 5 };
@@ -387,7 +387,7 @@ describe("the routine scheduler", () => {
 
   it("fails closed on corrupted state without overwriting the saved history", async () => {
     const f = await fixture("rt-corruption");
-    const path = join(home, "plugin-data", "paseo-bots", "routines.json");
+    const path = join(home, "plugin-data", "paseo-prompt-enhancer", "routines.json");
     const before = await readFile(path, "utf8");
     try {
       await writeFile(path, '{"unfinished":');

@@ -15,6 +15,8 @@ describe("plugin strings without Paseo's runtime", () => {
     expect(tr(strings, "chats", { count: 1 })).toBe("1 chat");
     expect(tr(strings, "chats", { count: 3 })).toBe("3 chats");
     expect(tr(strings, "nested.deep")).toBe("Deep");
+    expect(tr(navStrings, "pluginName")).toBe("Prompt Enhancer");
+    expect(navStrings.resources).toMatchObject({ "zh-CN": { pluginName: "提示词优化" } });
     expect(tr(navStrings, "commands.openBots")).toBe("Open Bots");
   });
 

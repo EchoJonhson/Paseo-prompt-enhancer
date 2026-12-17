@@ -1,31 +1,25 @@
-Personal bots for Paseo. Each bot has its own standing instructions, provider and model, memory, routines, skills and tools, and chats in its own background workspace, separate from the coding sidebar. Existing chats remain available in Bots; older visible workspaces keep their original visibility. Start a bot blank, from a role such as Email triage or Researcher, or ask a bot to set one up for you.
+Prompt Enhancer is a Paseo plugin based on Bots. Click ◇ in a Paseo or Bots composer to rewrite a draft or clarify important details first. Review, edit or copy the result. Accept replaces only the draft. You decide when to send it.
 
-## What a bot has
+## Choose a mode
 
-- Identity and soul: a name, an avatar, a voice and the standing instructions it follows in every chat.
-- Memory: a MEMORY.md the bot updates as it learns, topic files and a daily log of its chats. Settings show the 200-line/24 KB chat budget, protect edits against newer changes, and let you undo recorded changes.
-- Routines: prompts that run on a schedule, such as every weekday at 9:00, at a fixed interval, or when their webhook is called from this computer. Results can be collected in one chat. Inspect run history, run a routine now or stop an active run from settings, or ask the bot to do it.
-- Teams: bots grouped under a Chief of Staff who takes your requests and hands parts of the work to the others.
-- Skills and tools: one library of skills and MCP servers, switched on per bot. Skills can be imported from GitHub and MCP servers from Claude Code, Claude Desktop or Cursor. Send /learn after a task and the bot writes up what worked as a skill.
-- Connected apps: Gmail, Slack, Notion and other apps from Composio's catalog, with several named accounts per app and per-bot limits on which tools a bot may use.
-- Paseo tools: bots can start other agents, open workspaces and terminals, set up schedules and use the browser.
-- Interactive chat: editable drafts, confirmation cards, choices and forms return answers to the original chat. Completed tool steps collapse together, search results show source cards, and handoff cards show another bot's progress with a link to its conversation. Quote messages into a reply or save them for later.
-- Avatars: new bots get a colourful blob; you can switch to the built-in Sprout, Gem, Jelly, Visor, Patch, Pixel, Modern or Orbital generator and customize its seed and palette, use an image URL, or upload a picture on web clients. No image service or API key is needed.
-- Chats: rename chats by hand or with Auto-rename (a short excerpt of the chat goes to the light model or local CLI you pick), pin them, and get a Paseo notification when a reply finishes in a chat you aren't reading (per bot: chats, chats and routines, or off). Chats live in a background workspace by default, or in a visible one Paseo lists too.
-- Generative UI: UI cards from the genui plugin render in bot chats.
-- Languages: the UI follows Paseo's app language, with Simplified Chinese included.
-- Navigation: a Bots entry in Paseo's sidebar, and a row with avatar and status for each bot you pin there, with search and pinned bots inside the Bots list. Bot list options include Manage routines. New bot holds defaults and presets, Team map imports and exports team files, and Skills & Tools holds the shared library and apps.
+- **Quick** rewrites the text without reading workspace files, conversation history or public sources. Use text-only Quick when the composer cannot be linked to an enabled project.
+- **Smart** asks about decisions that would change the result. For example, when you ask to export orders, it may ask whether to include the current page or all filtered orders.
+- **Deep** lets you discuss scope, constraints and acceptance criteria over several turns before generating a preview.
 
-## Setup
+## Set up the model and project
 
-Requires Paseo 0.18.0 or later. Bots run on the agent providers already set up on the host, such as Claude Code or Codex. Scheduled routines run while the daemon is running, even when the app is closed, and support explicit time zones.
+Requires Paseo 0.18.0 or later. Composer controls depend on client support. Managed Git installs use Node.js and npm on the host to prepare production dependencies from the lockfile.
 
-For connected apps, open Skills & Tools in the Bots screen and sign in to Composio in your browser. Bots uses your personal Composio project and its app connections. Credentials stay on the Paseo host: bots reach Composio through a local relay that only allows the apps and tools you switched on for each bot.
+Open **Prompt Architect settings** in the Command Center. The optimizer follows the template by default. It can also use a separate local Claude Code or Codex CLI, or a direct API compatible with OpenAI Responses, Chat Completions or Anthropic Messages. A connection test sends a small request that may incur a charge. The optimizer connection only affects ◇.
 
-Remote MCP servers support browser OAuth sign-in, automatic token refresh and optional pre-registered client credentials. Choose OAuth in the server's Authentication setting, then Connect. Self-hosted MCP gateways such as Executor are added the same way. Credentials stay on this host; Disconnect removes them and blocks the connection. A full callback URL can finish sign-in when the browser is on another device.
+Projects start disabled. Enable a project to use contextual modes or open a separate Prompt Architect conversation for each workspace. Enabled projects share the host template.
 
 ## Data and permissions
 
-Bot settings, memory, logs, skills and MCP server definitions are stored on the Paseo host. A bot's instructions, memory, prompts and tool results go to the agent provider it runs on, and app tool calls go to Composio. A bot can create, edit and delete bots, teams, routines, skills and MCP servers once you apply the changes it proposes. Shell commands you have allowed for a bot run again in the same folder without asking.
+The selected model service or proxy receives your draft, refinement answers, instructions and any selected context. Smart and Deep may include excerpts from the workspace README.md and AGENTS.md, up to three reviewed skills and, when relevant and enabled, up to four recent messages from the current conversation. Optional version checks query the npm registry with predefined package names. You can disable history and version checks separately. Remove secrets before optimizing.
 
-Built-in avatars are generated locally.
+The plugin can read the daemon account’s Codex config.toml or Claude Code settings.json and use supported endpoint and credential settings. Direct API mode uses a session key cleared on plugin reload or daemon restart, or a key and matching base URL supplied by the daemon. A key bound to a complete generation endpoint cannot be used to list models.
+
+Prompt Enhancer includes Bots features such as memory, teams, routines and tools. Bot chats use their own provider and permissions. Approved tools may run commands or contact external services, including connected apps through Composio. Scheduled routines can run while the daemon is active even if the app is closed.
+
+The plugin stores its settings and data on the host under `paseo-prompt-enhancer`. It does not migrate existing `paseo-bots` data. This fork is based on Paseo Bots 0.6.0 by Ondrej Rehacek, under the MIT license.

@@ -328,7 +328,7 @@ describe("ProjectBotsManager", () => {
 });
 
 describe("NewWorkspaceProjectToggle", () => {
-  it("sets and clears paseo-bots.enableProject metadata on the local host", async () => {
+  it("sets and clears paseo-prompt-enhancer.enableProject metadata on the local host", async () => {
     const props = { theme: { colors: COLORS }, host: { id: "local-host", label: "MacBook" }, layout: { compact: false, platform: "web" as const } };
     await act(async () => {
       root = create(<NewWorkspaceProjectToggle {...props} />);

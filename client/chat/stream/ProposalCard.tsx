@@ -24,7 +24,7 @@ import { chatStrings, chatText } from "../../i18n/chat";
 
 type Colors = PluginTheme["colors"];
 
-const proposalQueryKey = (id: string) => ["paseo-bots", "proposal", id];
+const proposalQueryKey = (id: string) => ["paseo-prompt-enhancer", "proposal", id];
 
 const OUTCOME = { pending: "pending", accepted: "approved", dismissed: "rejected" } as const;
 

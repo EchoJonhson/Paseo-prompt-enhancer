@@ -1,3 +1,4 @@
+import { PLUGIN_ID } from "../shared/version";
 import { createPaseoApi } from "@getpaseo/client";
 import { createHostClient } from "@getpaseo/client/node";
 import { localDaemonClientOptions, localDaemonListen } from "./daemon-control";
@@ -28,7 +29,7 @@ export function connectSchedulerHost(host: BotsHost): () => Promise<void> {
     try {
       const listen = await localDaemonListen();
       if (stopped || host.hasPluginApi) return;
-      const client = createHostClient(listen, localDaemonClientOptions("paseo-bots-scheduler"));
+      const client = createHostClient(listen, localDaemonClientOptions(`${PLUGIN_ID}-scheduler`));
       const api = createPaseoApi(client);
       close = async () => { await api.dispose(); await client.close(); };
       await client.connect();

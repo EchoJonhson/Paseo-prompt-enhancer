@@ -1,12 +1,12 @@
 import { useRpc } from "@getpaseo/plugin/client";
 import { useQuery } from "@tanstack/react-query";
 import type { Bot } from "../shared/bot";
-import { projectStateRpc, type ProjectTemplate } from "../shared/project-bots";
+import { PROJECT_OPT_IN, projectStateRpc, type ProjectTemplate } from "../shared/project-bots";
 import type { BotSettingsState } from "./useBotSettings";
 
-export const ENABLE_PROJECT_METADATA_KEY = "paseo-bots.enableProject";
+export const ENABLE_PROJECT_METADATA_KEY = PROJECT_OPT_IN;
 export const PROJECT_CHAT_METADATA = { "paseo-team-manager.enabled": false } as const;
-export const PROJECT_STATE_QUERY_KEY = ["paseo-bots", "project-state"] as const;
+export const PROJECT_STATE_QUERY_KEY = ["paseo-prompt-enhancer", "project-state"] as const;
 
 export interface ProjectWorkspaceSummary {
   workspaceId: string;

@@ -1,7 +1,8 @@
 import { mkdir, mkdtemp, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { pluginDataPath } from "../server/bot-home";
 import { turnEnded, turnStarted } from "../server/activity";
 import { DaemonControl } from "../server/daemon-control";
 import { BotsHost } from "../server/host";
@@ -89,6 +90,20 @@ async function fixture() {
 }
 
 describe("Prompt Architect settings", () => {
+  it("does not offer managed plugin data as a user project or workspace", async () => {
+    const f = await fixture();
+    const data = dirname(pluginDataPath());
+    for (const id of ["paseo-bot", "paseo-bots", "paseo-prompt-enhancer"]) {
+      f.projects.push({ ...f.projects[0]!, projectId: id, projectRootPath: join(data, id, "shared", "Bots") });
+    }
+    const privatePath = join(data, "paseo-bots", "home", "bot-1");
+    f.entries[0]!.workspaceDirectory = privatePath;
+    f.entries[0]!.project.checkout.cwd = privatePath;
+    const state = await f.service.state(f.api);
+    expect(state.projects.map((p) => p.projectId)).toEqual(["one", "two"]);
+    expect(state.projects[0]!.workspaces.map((w) => w.workspaceId)).toEqual(["ws-1"]);
+  });
+
   it("reads all pages, defaults off, and never starts an agent or creates a workspace on open", async () => {
     const f = await fixture();
     const state = projectStateRpc.output.parse(await f.service.state(f.api));
@@ -191,7 +206,7 @@ describe("Prompt Architect settings", () => {
     await expect(daemon.writeBotSettings("remote", "1", values)).rejects.toThrow();
     expect(invokePluginRpc).not.toHaveBeenCalled();
     expect(await daemon.writeBotSettings("local", "1", values)).toBe("saved");
-    expect(invokePluginRpc).toHaveBeenCalledWith("paseo-bots", "settings.bots.write", { revision: "1", values });
+    expect(invokePluginRpc).toHaveBeenCalledWith("paseo-prompt-enhancer", "settings.bots.write", { revision: "1", values });
     await daemon.stop();
   });
 });
@@ -326,6 +341,8 @@ describe("project boundaries", () => {
     const ctx = { paseo: f.api };
     const created = hooks.get("workspace.create.after")!;
     const workspace = { id: "ws-0", projectId: "one", cwd: f.entries[0]!.workspaceDirectory };
+    expect(PROJECT_OPT_IN).toBe("paseo-prompt-enhancer.enableProject");
+    await created({ workspace: { ...workspace, metadata: { "paseo-bots.enableProject": true } } }, ctx);
     await created({ workspace: { ...workspace, metadata: { [PROJECT_OPT_IN]: "true" } } }, ctx);
     expect(f.writeBotSettings).not.toHaveBeenCalled();
     await created({ workspace: { ...workspace, metadata: { [PROJECT_OPT_IN]: true } } }, ctx);

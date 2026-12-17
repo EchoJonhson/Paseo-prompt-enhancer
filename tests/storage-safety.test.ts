@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_LIBRARY, type Library } from "../shared/bot";
-import { botDataPath, pluginDataPath } from "../server/bot-home";
+import { botDataPath, botsHomePath, pluginDataPath } from "../server/bot-home";
 import { CommandAllowlist } from "../server/commands";
 import { deleteSkill, importSkills, librarySkillPath, readSkill, writeSkill } from "../server/library";
 import { MemoryJournal } from "../server/journal";
@@ -17,7 +17,7 @@ const previousHome = process.env.PASEO_HOME;
 beforeEach(async () => {
   const temporary = process.env.HS_TEMP || join(homedir(), "Temp");
   await mkdir(temporary, { recursive: true });
-  home = await mkdtemp(join(temporary, "paseo-bots-storage-"));
+  home = await mkdtemp(join(temporary, "paseo-prompt-enhancer-storage-"));
   process.env.PASEO_HOME = home;
 });
 afterEach(async () => {
@@ -89,7 +89,7 @@ describe("export and import boundaries", () => {
   it("validates all team entries before importing the first bot", async () => {
     const json = JSON.stringify({ format: "paseo-bots-team", version: 1, bots: [payload({ "MEMORY.md": "first" }), payload({ "memory/../bad": "bad" })] });
     await expect(importTeam({ json })).rejects.toThrow("Invalid file path");
-    await expect(readdir(join(home, "Bots"))).rejects.toThrow();
+    await expect(readdir(botsHomePath())).rejects.toThrow();
   });
 });
 

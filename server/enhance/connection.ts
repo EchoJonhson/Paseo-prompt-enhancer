@@ -144,7 +144,7 @@ export function registerConnection(server: PluginServerContext, host: BotsHost, 
   }
 
   server.handle(connectionRpc, async ({ action, connection, apiKey }, { paseo }) => {
-    if (stopped) throw new Error("Bots stopped.");
+    if (stopped) throw new Error("Prompt Enhancer stopped.");
     if (action === "clear") {
       session = undefined;
       onClear();

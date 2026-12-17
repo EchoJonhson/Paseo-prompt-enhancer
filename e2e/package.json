@@ -1,8 +1,8 @@
 {
-  "name": "paseo-bots-e2e",
+  "name": "paseo-prompt-enhancer-e2e",
   "private": true,
   "type": "module",
-  "description": "End-to-end walkthrough of paseo-bots in an isolated Paseo daemon with a scripted provider and its web UI.",
+  "description": "End-to-end walkthrough of paseo-prompt-enhancer in an isolated Paseo daemon with a scripted provider and its web UI.",
   "scripts": {
     "test": "node run.mjs"
   },

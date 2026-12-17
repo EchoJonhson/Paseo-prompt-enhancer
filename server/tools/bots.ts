@@ -1,3 +1,4 @@
+import { PLUGIN_ID } from "../../shared/version";
 import type { PaseoApi } from "../paseo";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -70,9 +71,9 @@ async function dismissInlineHandoff(
 ): Promise<void> {
   await Promise.all([
     host.handoffs?.dismissBotRequest(chatId, targetBotId, request, { alsoDismissLegacyLabel })
-      .catch((error: unknown) => console.error("paseo-bots: could not dismiss a completed bot handoff notification", error)),
+      .catch((error: unknown) => console.error(`${PLUGIN_ID}: could not dismiss a completed bot handoff notification`, error)),
     consumeHandoffRequest(paseo, chatId, request)
-      .catch((error: unknown) => console.error("paseo-bots: could not clear bot handoff notification flag", error)),
+      .catch((error: unknown) => console.error(`${PLUGIN_ID}: could not clear bot handoff notification flag`, error)),
   ]);
 }
 

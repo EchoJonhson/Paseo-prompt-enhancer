@@ -85,7 +85,7 @@ export default function contribute(client: PluginClientContext) {
   }
   client.addScreen({ id: "bot-preferences", title: navStrings.message("bots"), Component: PreviousSettingsRoute });
   client.addScreen({ id: "bot-routines", title: navStrings.message("routines"), Component: (props) => <BotsPage props={props} title={tr(navStrings, "routines")} onBack={backToBots}><RoutinesScreen {...props} openScreen={opener(client)} /></BotsPage> });
-  client.addSettingsScreen?.({ id: "preferences", title: navStrings.message("bots"), icon: "Bot", Component: BotsAutoRenameSettingsScreen });
+  client.addSettingsScreen?.({ id: "preferences", title: navStrings.message("pluginName"), icon: "Sparkles", Component: BotsAutoRenameSettingsScreen });
   client.addCommandCenterItem({
     id: "open-bots",
     title: navStrings.message("commands.openBots"),

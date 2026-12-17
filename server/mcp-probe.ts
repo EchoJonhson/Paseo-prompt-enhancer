@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { StringDecoder } from "node:string_decoder";
 import type { McpServerConfig, McpTool } from "../shared/bot";
-import { PLUGIN_VERSION } from "../shared/version";
+import { PLUGIN_ID, PLUGIN_VERSION } from "../shared/version";
 
 // Connects to an MCP server the way an agent would, lists its tools and
 // disconnects. Nothing is kept running; the result only tells the user whether
@@ -25,7 +25,7 @@ interface JsonRpcResponse {
 type Request = (method: string, params?: unknown) => Promise<unknown>;
 type Notify = (method: string) => Promise<void>;
 
-const initializeParams = { protocolVersion: PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: "paseo-bots", version: PLUGIN_VERSION } };
+const initializeParams = { protocolVersion: PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: PLUGIN_ID, version: PLUGIN_VERSION } };
 
 async function listTools(request: Request, notify: Notify): Promise<McpTool[]> {
   await request("initialize", initializeParams);

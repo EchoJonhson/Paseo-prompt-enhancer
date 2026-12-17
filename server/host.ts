@@ -37,7 +37,7 @@ export class BotsHost {
   }
 
   requireRoutines(): RoutineService {
-    if (!this.routineService) throw new Error("The routine scheduler is not available. Reopen the Bots plugin and try again.");
+    if (!this.routineService) throw new Error("The routine scheduler is not available. Reopen Prompt Enhancer and try again.");
     return this.routineService;
   }
 

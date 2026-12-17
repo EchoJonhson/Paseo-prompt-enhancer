@@ -310,7 +310,7 @@ function AllowedCommands({ colors, bot }: Pick<PanelProps, "colors" | "bot">) {
   const toast = useToast();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const key = ["paseo-bots", "commands", bot.id];
+  const key = ["paseo-prompt-enhancer", "commands", bot.id];
   const rules = useQuery({ queryKey: key, queryFn: () => list({ botId: bot.id }) });
   const items = rules.data?.rules ?? [];
   const t = useStrings(panelStrings);

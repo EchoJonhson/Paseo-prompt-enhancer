@@ -3,7 +3,7 @@ import type { DraftStorage } from "../../device-store";
 import { chatText } from "../../i18n/chat";
 import { isDraftEmpty, parseDrafts, serializeDrafts, type ComposerDraft } from "./logic";
 
-const DRAFTS_KEY = "@paseo-bots:composer-drafts";
+const DRAFTS_KEY = "@paseo-prompt-enhancer:composer-drafts";
 
 /** Durable drafts with explicit pre-hydration deletions. */
 export class ComposerDraftStore {

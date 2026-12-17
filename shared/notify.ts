@@ -1,3 +1,4 @@
+import { PLUGIN_ID } from "./version";
 import type { Bot } from "./bot";
 
 // When a bot's reply becomes a Paseo notification. Bot chats live in background
@@ -65,7 +66,7 @@ export function replyNotification(input: ReplyNotificationInput): ReplyNotificat
   return {
     title: chat ? `${bot.name} · ${chat}`.slice(0, 160) : bot.name.slice(0, 160),
     body,
-    key: `reply:${input.chatId}:${input.turnId ?? replyExcerpt(input.reply, 40)}`.slice(0, 200),
+    key: `${PLUGIN_ID}:reply:${input.chatId}:${input.turnId ?? replyExcerpt(input.reply, 40)}`.slice(0, 200),
     open: { type: "screen", screenId: "bot-chat", params: { botId: bot.id, chatId: input.chatId, title: bot.name.slice(0, 120) } },
   };
 }

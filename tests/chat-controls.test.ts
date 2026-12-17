@@ -19,7 +19,7 @@ describe("reply notifications", () => {
     expect(replyNotification(base)).toEqual({
       title: "Inbox · Triage the mail",
       body: "Three new emails. Two need a reply.",
-      key: "reply:chat-1:turn-1",
+      key: "paseo-prompt-enhancer:reply:chat-1:turn-1",
       open: { type: "screen", screenId: "bot-chat", params: { botId: "bot-1", chatId: "chat-1", title: "Inbox" } },
     });
   });
@@ -148,7 +148,7 @@ describe("BotsHost workspace fallback", () => {
         "chat-cwd": { id: "chat-cwd", title: "Repo thread", workspaceId: "wks-2", labels: {} },
       },
       {
-        "wks-1": { id: "wks-1", background: true, projectRootPath: "/data/Bots", workspaceDirectory: "/data/Bots/bot-1", title: "Inbox" },
+        "wks-1": { id: "wks-1", background: true, projectRootPath: "/data/plugin-data/paseo-prompt-enhancer/shared/Prompt Enhancer", workspaceDirectory: "/data/plugin-data/paseo-prompt-enhancer/shared/Prompt Enhancer/bot-1", title: "Inbox" },
         "wks-2": { id: "wks-2", background: false, projectRootPath: "/projects/app", workspaceDirectory: "/projects/app", title: "RepoBot" },
       },
     );
@@ -165,7 +165,8 @@ describe("BotsHost workspace fallback", () => {
       {
         subagent: { id: "subagent", title: "Helper", workspaceId: "wks-bot", labels: { "paseo.parent-agent-id": "parent-1" } },
         "internal-agent": { id: "internal-agent", title: "Internal", workspaceId: "wks-bot", labels: {}, internal: true },
-        "auto-rename": { id: "auto-rename", title: "Auto-rename", workspaceId: "wks-bot", labels: { "paseo-bots.helper": "auto-rename" } },
+        "auto-rename": { id: "auto-rename", title: "Auto-rename", workspaceId: "wks-bot", labels: { "paseo-prompt-enhancer.helper": "auto-rename" } },
+        "other-plugin": { id: "other-plugin", title: "Original", workspaceId: "wks-bot", labels: { "paseo-bots.bot": "bot-1" } },
         "wrong-title": { id: "wrong-title", title: "Unrelated", workspaceId: "wks-other-title", labels: {} },
         "wrong-mode": { id: "wrong-mode", title: "Visible", workspaceId: "wks-visible", labels: {} },
       },
@@ -179,6 +180,7 @@ describe("BotsHost workspace fallback", () => {
     await expect(host.chatOf("subagent")).resolves.toBeNull();
     await expect(host.chatOf("internal-agent")).resolves.toBeNull();
     await expect(host.chatOf("auto-rename")).resolves.toBeNull();
+    await expect(host.chatOf("other-plugin")).resolves.toBeNull();
     await expect(host.chatOf("wrong-title")).resolves.toBeNull();
     await expect(host.chatOf("wrong-mode")).resolves.toBeNull();
   });

@@ -80,7 +80,7 @@ const BotFields = {
   thinking: z.string().max(100).nullable().optional().describe("Thinking option id from get_setup; null for the default."),
   contact_bots: z.enum(["ask", "allow", "off"]).optional().describe("Asking other bots for help: after the user approves each request (ask), freely (allow) or never (off)."),
   avatar: AvatarInput.optional(),
-  working_folder: z.string().max(1000).nullable().optional().describe("Absolute path of its working folder; null for its own folder in the Bots project."),
+  working_folder: z.string().max(1000).nullable().optional().describe("Absolute path of its working folder; null for its own folder in the Prompt Enhancer project."),
   pinned: z.boolean().optional(),
 };
 
@@ -843,6 +843,6 @@ export function botDetails(values: BotSettingsValues, ref: string): string {
       const rule = bot.appRules[slug];
       return `${slug}${rule ? ` (tools: ${Array.isArray(rule.tools) ? list(rule.tools) : rule.tools}${rule.account ? "; one account" : ""})` : ""}`;
     }).join(", ")),
-    block("Working folder", bot.cwd ?? "its own folder in the Bots project"),
+    block("Working folder", bot.cwd ?? "its own folder in the Prompt Enhancer project"),
   ].join("\n\n");
 }

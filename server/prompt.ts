@@ -96,7 +96,7 @@ export async function systemPrompt({ bot, local, message }: { bot: Bot; local: b
     const current = await requireProjectBot(paseo, settings, bot.id, bot.projectBinding.workspaceId, bot.cwd);
     if (bot.hostId !== null || bot.provider !== current.provider || bot.model !== current.model ||
         bot.thinkingOptionId !== current.thinkingOptionId || JSON.stringify(bot.mcpServerIds) !== JSON.stringify(current.mcpServerIds)) {
-      throw new Error("The project template changed. Reload Bots and retry.");
+      throw new Error("The project template changed. Reload Prompt Enhancer and retry.");
     }
     const context = await promptContext(current, true, library, false);
     return { systemPrompt: composeSystemPrompt(current, context), sections: promptSections(current, context) };

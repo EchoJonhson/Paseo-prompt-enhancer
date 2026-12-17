@@ -1,3 +1,4 @@
+import { PLUGIN_ID } from "../shared/version";
 import { createHash } from "node:crypto";
 import { mkdir, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -177,7 +178,7 @@ export class HandoffNotifications {
       if (previous) {
         if (previous.settled) {
           await consumeHandoffRequest(paseo, event.agent.id, request).catch((error: unknown) =>
-            console.error("paseo-bots: could not clear bot handoff notification flag", error),
+            console.error(`${PLUGIN_ID}: could not clear bot handoff notification flag`, error),
           );
           return;
         }
@@ -200,7 +201,7 @@ export class HandoffNotifications {
       };
       await this.write(notice);
       await consumeHandoffRequest(paseo, event.agent.id, request).catch((error: unknown) =>
-        console.error("paseo-bots: could not clear bot handoff notification flag", error),
+        console.error(`${PLUGIN_ID}: could not clear bot handoff notification flag`, error),
       );
       await this.deliver(notice, paseo);
     });
@@ -252,7 +253,7 @@ export class HandoffNotifications {
           const text = await readRegularText(this.path(id), 64 * 1024);
           if (text !== null) await this.capture(FinishedTurnSchema.parse(JSON.parse(text)), paseo);
           await rm(this.path(id), { force: true });
-        } catch (error) { console.error("paseo-bots: could not recover a bot completion event", error); }
+        } catch (error) { console.error(`${PLUGIN_ID}: could not recover a bot completion event`, error); }
         continue;
       }
       await this.exclusive(id, async () => {
@@ -260,7 +261,7 @@ export class HandoffNotifications {
         if (!record) return;
         if (record.settled && record.createdAt < Date.now() - 30 * 86400_000) await rm(this.path(id), { force: true });
         else await this.deliver(record, paseo);
-      }).catch((error: unknown) => console.error("paseo-bots: could not deliver a bot completion update", error));
+      }).catch((error: unknown) => console.error(`${PLUGIN_ID}: could not deliver a bot completion update`, error));
     }
   }
 

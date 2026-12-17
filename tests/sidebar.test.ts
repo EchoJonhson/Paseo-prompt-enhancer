@@ -130,9 +130,16 @@ describe("splash lineup", () => {
 });
 
 import { readFileSync } from "node:fs";
-import { PLUGIN_VERSION } from "../shared/version";
+import { PLUGIN_ID, PLUGIN_NAME, PLUGIN_VERSION } from "../shared/version";
 
-describe("plugin version", () => {
+describe("plugin identity", () => {
+  it("matches the Prompt Enhancer manifest in both languages", () => {
+    const manifest = JSON.parse(readFileSync(new URL("../paseo-plugin.json", import.meta.url), "utf8"));
+    expect(PLUGIN_ID).toBe("paseo-prompt-enhancer");
+    expect(PLUGIN_NAME).toBe("Prompt Enhancer");
+    expect(manifest).toMatchObject({ id: PLUGIN_ID, name: PLUGIN_NAME, translations: { "zh-CN": { name: "提示词优化" } } });
+  });
+
   it("matches package.json", () => {
     const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
     expect(PLUGIN_VERSION).toBe(pkg.version);

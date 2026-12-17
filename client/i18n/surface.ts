@@ -263,7 +263,8 @@ export const surfaceStrings = defineStrings({
         attaching: "Attaching {{name}}",
       },
       splash: {
-        github: "paseo-bots on GitHub",
+        name: "Prompt Enhancer",
+        github: "Prompt Enhancer on GitHub",
       },
       ui: {
         resize: "Resize",
@@ -530,7 +531,8 @@ export const surfaceStrings = defineStrings({
         attaching: "正在附加 {{name}}",
       },
       splash: {
-        github: "GitHub 上的 paseo-bots",
+        name: "提示词优化",
+        github: "GitHub 上的提示词优化",
       },
       ui: {
         resize: "调整大小",

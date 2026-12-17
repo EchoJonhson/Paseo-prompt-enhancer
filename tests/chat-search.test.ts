@@ -33,7 +33,7 @@ describe("paginated chat search", () => {
     expect(pages).toBeGreaterThan(1);
     expect(listed).toHaveLength(2);
     expect(listed[1].page.cursor).toBe("older");
-    expect(listed[1].filter.labels).toEqual({ "paseo-bots.bot": "search-bot" });
+    expect(listed[1].filter.labels).toEqual({ "paseo-prompt-enhancer.bot": "search-bot" });
   });
 
   it("reads older timeline pages and preserves extra matches across result pages", async () => {

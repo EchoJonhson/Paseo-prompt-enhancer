@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/readme/hero-banner.svg" alt="◇ Paseo Prompt Enhancer — Optical Requirement Refinement Engine" width="100%" />
+<img src="docs/readme/hero-banner.svg" alt="◇ Prompt Enhancer" width="100%" />
 
 <br /><br />
 
@@ -12,16 +12,19 @@
   <img src="https://img.shields.io/badge/LICENSE-MIT-0B1226?style=for-the-badge&labelColor=050814&color=475569" alt="MIT License" />
 </p>
 
+<h1>◇ 提示词优化 · Prompt Enhancer</h1>
+
 <p>
-  <strong>在 Paseo 或 Bots 输入框写下草稿，点击 <code>◇</code> —— 直接改写，或先追问关键歧义。</strong><br />
-  <sub>采纳仅替换输入框草稿，最终发送永远由你掌控。 · Adopt replaces draft only; you always control Send.</sub>
+  <strong>在 Paseo 或 Bots 输入框点击 ◇，直接改写草稿，或先澄清关键细节。</strong><br />
+  采纳后只替换草稿，由你决定何时发送。<br />
+  <sub>Refine your draft in Paseo or Bots, review it and send it when you’re ready.</sub>
 </p>
 
 <p>
-  <a href="#demo"><code>01 · 实时演示</code></a> ·
-  <a href="#modes"><code>02 · 三态模式</code></a> ·
+  <a href="#demo"><code>01 · 交互示例</code></a> ·
+  <a href="#modes"><code>02 · 优化模式</code></a> ·
   <a href="#models"><code>03 · 模型连接</code></a> ·
-  <a href="#install"><code>04 · 本地部署</code></a> ·
+  <a href="#install"><code>04 · 本地安装</code></a> ·
   <a href="#setup"><code>05 · 开启项目</code></a> ·
   <a href="#privacy"><code>06 · 隐私边界</code></a> ·
   <a href="docs/backup-and-rollback.md"><code>07 · 备份回滚</code></a> ·
@@ -31,7 +34,7 @@
 </div>
 
 > [!IMPORTANT]
-> 本仓库是包含 Bots 原有聊天、记忆、团队、例行任务、技能与工具的**完整扩展版**。沿用插件 ID `paseo-bots`，同一主机仅能配置一份。已安装原版 Bots 的用户请先阅读 [备份与回滚指南](docs/backup-and-rollback.md)。上游 npm 包不包含本仓库的 Prompt Enhancer 扩展。
+> **1.0.0 使用独立插件 ID `paseo-prompt-enhancer`。** 本插件基于 Bots 扩展，包含聊天、记忆、团队、例行任务、技能与工具。无需预装原版 Bots。本插件独立保存数据和设置，不迁移原版或早期扩展版（`paseo-bots`）的内容，请保留原安装并查看[备份与回滚指南](docs/backup-and-rollback.md)。
 
 <p align="center">
   <img src="docs/readme/divider.svg" alt="" width="100%" />
@@ -39,13 +42,13 @@
 
 <a id="demo"></a>
 
-## ◇ `01 // SIGNAL REFRACTION` · 实时交互演示
+## ◇ `01 // SIGNAL REFRACTION` · 交互示例
 
 <p align="center">
   <img src="docs/readme/signal-flow.svg" alt="Signal Refraction Pipeline: Raw Draft -> Prism Probe -> Constraint Lock -> Verified Spec" width="100%" />
 </p>
 
-下面以一次 **智能（Smart）** 优化为例展示完整折射过程（文案为示意，模型实际输出会随上下文有所差异）：
+下面以一次 **智能（Smart）** 优化为例。文案为示意，实际输出会随上下文变化。
 
 | 阶段 | 状态标识 | 交互与输出 |
 | :--- | :--- | :--- |
@@ -120,7 +123,7 @@
   <img src="docs/readme/architecture-matrix.svg" alt="Dual-Channel Model Connection Matrix: Follow Template, Local CLI Sandbox, Direct HTTP API" width="100%" />
 </p>
 
-在 Paseo 命令中心打开 **项目需求架构师设置 → ◇ 优化模型连接**（或在 Bots 插件设置中进入）。此处的配置**仅作用于 ◇ 提示词优化**，不会修改需求架构师或普通聊天的模型。
+在 Paseo 命令中心打开 **项目需求架构师设置 → ◇ 优化模型连接**。此处的配置**仅作用于 ◇ 提示词优化**，不会修改需求架构师或普通聊天的模型。
 
 > [!TIP]
 > **本地已配置 Codex / Claude Code 第三方中转？**
@@ -153,7 +156,7 @@
 
 | 凭据模式 | 存储与生命周期 | 适用方式 |
 | :--- | :--- | :--- |
-| **会话内存（Session）** | 仅驻留插件进程内存，**不写入磁盘或普通设置**；更换目标地址即清空，插件重载或 daemon 重启后需重新输入。点击 **清除** 可移除连接与会话密钥并恢复跟随模板。 | 临时调试、快速体验 |
+| **会话内存（Session）** | 仅驻留插件进程内存，**不写入磁盘或普通设置**；密钥绑定目标端点、协议与鉴权方式，插件重载或 daemon 重启后需重新输入。点击 **清除** 可移除连接与会话密钥并恢复跟随模板。 | 临时调试、快速体验 |
 | **环境变量（Daemon）** | 在 daemon 启动环境中同时注入两个固定变量，密钥与目标路径严格绑定（界面地址规范化后必须一致）。 | 长期稳定运行 |
 
 ```bash
@@ -173,27 +176,38 @@ export PASEO_ENHANCER_API_KEY="<由运行环境安全注入>"
 
 在运行 Paseo daemon 的主机上操作（示例适用于 macOS / Linux 的 Bash 或 Zsh）。需具备 Git、Node.js 与 npm（建议使用与 CI 一致的 **Node.js 24**）。插件清单要求 **Paseo ≥ 0.18.0**（官方输入框入口依赖客户端提供对应插件接口；本地核对版本为 Paseo CLI `0.21.5`）。
 
-**步骤 1 · 核对主机环境并拉取源码**（请在 Paseo 设置中启用插件；安装前请审查源码，Paseo 插件以主机用户权限运行）
+先在 Paseo 设置中启用插件。插件代码使用主机账户的权限运行，安装前请审查来源。确认目标主机，并检查是否已安装 `paseo-prompt-enhancer`。
 
 ```bash
 paseo --version
 paseo daemon status
 paseo plugin ls
-git clone --branch main https://github.com/EchoJonhson/Paseo-prompt-enhancer.git
-cd Paseo-prompt-enhancer
-npm ci
-git rev-parse HEAD
 ```
 
-**步骤 2 · 首次安装插件**（若 `paseo plugin ls` 中已存在 `paseo-bots`，请直接跳转 [备份与回滚指南](docs/backup-and-rollback.md)；目录安装直接引用当前路径，请保留目录及依赖）
+**首次安装时二选一。** 如果列表中已有 `paseo-prompt-enhancer`，请先看[更新与回滚](docs/backup-and-rollback.md)。如果只有 `paseo-bots`，可保留它。请为新插件使用独立目录和下方的新 ID。
+
+**方式 A · 托管 Git 安装**　Paseo 根据清单执行 `npm ci --omit=dev --ignore-scripts`，按 `npm-shrinkwrap.json` 准备运行依赖。
 
 ```bash
-paseo plugin install "$PWD" --id paseo-bots
-paseo plugin ls paseo-bots
-paseo plugin logs paseo-bots
+paseo plugin install git:https://github.com/EchoJonhson/Paseo-prompt-enhancer.git --id paseo-prompt-enhancer
 ```
 
-确认插件状态为 `running` 且来源路径正确后，重新打开客户端会话即可。若仅在同一目录更新代码，请先备份并在无活动任务时执行 `npm ci && paseo plugin reload paseo-bots`。
+**方式 B · 本地目录安装**　目录由你维护。使用独立路径并保留源码、依赖和当前提交号。
+
+```bash
+git clone --branch main https://github.com/EchoJonhson/Paseo-prompt-enhancer.git
+cd Paseo-prompt-enhancer
+git rev-parse HEAD
+npm ci --omit=dev --ignore-scripts
+paseo plugin install "$PWD" --id paseo-prompt-enhancer
+```
+
+**核对安装**　确认状态为 `running`，来源与所选方式一致。重新打开客户端会话，在[模型连接](#models)中核对目标服务。
+
+```bash
+paseo plugin ls paseo-prompt-enhancer
+paseo plugin logs paseo-prompt-enhancer
+```
 
 <p align="center">
   <img src="docs/readme/divider.svg" alt="" width="100%" />
@@ -205,7 +219,7 @@ paseo plugin logs paseo-bots
 
 1. **配置全局模板**：在 Paseo 命令中心搜索 **项目需求架构师设置** → 在「全局模板」选择 Claude 或 Codex（模型可留空，选用优先级见 [模型连接](#models)）→ 点击 **保存模板**（同主机已启用项目共享该模板）。
 2. **启用目标项目**：在「项目管理」中打开指定项目（新项目默认关闭）。展开项目后可点击工作区旁的 **打开** 进入独立需求架构师聊天，或在当前工作区运行命令 **打开项目需求架构师**。
-3. **检查增强开关**：前往 **设置 → 插件 → Bots → 提示词优化** 核对总开关与默认模式；按需读取历史与联网核实默认开启，可按需单独关闭。
+3. **检查增强开关**：在 **设置 → 插件** 中找到本插件的「提示词优化」设置 核对总开关与默认模式；按需读取历史与联网核实默认开启，可按需单独关闭。
 4. **验证工作流**：回到普通 Agent 输入框，输入需求草稿并点击 `◇`。确认面板显示「已连接项目」后再使用智能或深度模式；若仅需文字润色，未关联项目时可显式选择 **纯文字快速优化**。
 
 <p align="center">
@@ -224,7 +238,7 @@ paseo plugin logs paseo-bots
 | **工作区上下文** | 服务端复核项目、工作区与传入 Agent 的真实归属。智能与深度模式仅摘录当前工作区根目录的 `README.md`、`AGENTS.md`（有限截断），以及至多 **3 个** 已审核且内容校验通过的模板技能说明。 |
 | **对话历史** | 仅在允许读取且原稿明确提及前文时，最多提取当前对话最近 **4 条** 符合条件的消息摘录。附件保留在输入框，**优化请求不上传附件内容**。 |
 | **公开版本核实** | 仅在涉及版本或兼容性问题时，按预设包名查询 npm 注册表（如 React、Vite、TypeScript）。查询地址不含草稿或项目路径，**无通用网页搜索或任意链接抓取**。 |
-| **沙箱与执行能力** | 使用本地 CLI 时，`◇` 在独立临时目录隔离运行。Claude 禁用工具；Codex 请求只读沙箱、禁止审批并尝试关闭工具（尚未验证能否完全隔离所有工具）。仅支持内置 Claude / Codex 路径且需 CLI 支持所需隔离参数，不支持 Paseo 自定义提供商。直连 API 不启动任何 CLI 进程。 |
+| **沙箱与执行能力** | 使用本地 CLI 时，`◇` 在临时目录中运行。Claude 禁用工具；Codex 请求只读沙箱、禁止审批并尝试关闭工具（尚未验证能否完全隔离所有工具）。仅支持内置 Claude / Codex 路径且需 CLI 支持所需隔离参数，不支持 Paseo 自定义提供商。直连 API 不启动任何 CLI 进程。 |
 
 <sub>以上限制针对 <strong>◇ 提示词优化请求</strong>。需求架构师聊天使用独立 Agent 流程，普通 Bots 可按配置使用工具、记忆与例行任务，请分别审查权限。单次优化超时约 50 秒，如遇 CLI 参数不兼容请升级 CLI，超时后可精简输入重试。</sub>
 
@@ -238,7 +252,7 @@ paseo plugin logs paseo-bots
 
 ### 备份与回滚
 
-同 ID 插件安装无法直接覆盖。切换前请确认活动任务已结束、保留旧版目录与来源，并将数据与设置备份至仓库外后执行切换：
+更新前等待活动任务结束，记录来源和提交号，按插件 ID 分开备份。要回到原版 Bots，可停用本插件并重新启用先前保留的原版，无需复制数据。
 
 👉 **[查看完整备份、切换与回滚步骤 (`docs/backup-and-rollback.md`)](docs/backup-and-rollback.md)**
 
@@ -266,7 +280,7 @@ npm run check:release
 | [tests/enhance-ui.test.tsx](tests/enhance-ui.test.tsx) / [tests/enhance-server.test.ts](tests/enhance-server.test.ts) | 核心前端交互与服务端回归测试 |
 
 - `npm run check:release` 仅执行 npm 打包预检，核对版本与发布资源，**不会发布 npm 包**。
-- 本分支保留上游包名及版本元数据，识别扩展版请核对安装来源与 Git Commit；GitHub Actions 自动发布任务仅在上游仓库运行。
+- 插件 ID 和包名均为 `paseo-prompt-enhancer`，首版为 `1.0.0`。GitHub Actions 自动发布任务仅在上游仓库运行。
 
 </details>
 
@@ -279,7 +293,7 @@ npm run check:release
 ### 致谢与开源许可
 
 基于 Ondrej Rehacek 的 [oliexe/paseo-bots v0.6.0](https://github.com/oliexe/paseo-bots/tree/v0.6.0) 扩展，感谢上游提供完整的 Bots 实现与界面资源。<br />
-沿用 [MIT 许可证](LICENSE)，完整保留原作者版权声明。原有 Bots 功能说明见 [中文概览](OVERVIEW.zh-CN.md) 与 [English Overview](OVERVIEW.md)。
+沿用 [MIT 许可证](LICENSE)，完整保留原作者版权声明。本插件的功能、权限与数据说明见 [中文概览](OVERVIEW.zh-CN.md) 与 [English Overview](OVERVIEW.md)。
 
 <br />
 

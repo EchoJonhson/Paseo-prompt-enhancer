@@ -1,7 +1,8 @@
+import { PLUGIN_ID } from "./version";
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 
-export const PROJECT_OPT_IN = "paseo-bots.enableProject";
+export const PROJECT_OPT_IN = `${PLUGIN_ID}.enableProject`;
 export const TEAM_MANAGER_ENABLED = "paseo-team-manager.enabled";
 
 const Id = z.string().min(1).refine((value) => !!value.trim() && !value.includes("\0"));

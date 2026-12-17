@@ -16,7 +16,7 @@ import { useStrings } from "../../i18n";
 import { chatStrings } from "../../i18n/chat";
 
 type Colors = PluginTheme["colors"];
-const queryKey = (card: Pick<Interaction, "id" | "agentId">) => ["paseo-bots", "interaction", card.agentId, card.id];
+const queryKey = (card: Pick<Interaction, "id" | "agentId">) => ["paseo-prompt-enhancer", "interaction", card.agentId, card.id];
 
 /** Persist edits locally; typing on one device never replaces another device's unfinished answer. */
 function useCardDraft(card: Interaction) {
@@ -25,7 +25,7 @@ function useCardDraft(card: Interaction) {
   const touched = useRef(false);
   const latest = useRef(draft);
   latest.current = draft;
-  const key = `@paseo-bots:card:${card.agentId}:${card.id}`;
+  const key = `@paseo-prompt-enhancer:card:${card.agentId}:${card.id}`;
   useEffect(() => {
     let alive = true;
     void storage.readItem(key).then((raw) => {

@@ -120,7 +120,7 @@ describe("display helpers", () => {
 describe("server library", () => {
   let home: string;
   beforeAll(async () => {
-    home = await mkdtemp(join(tmpdir(), "paseo-bots-lib-"));
+    home = await mkdtemp(join(tmpdir(), "paseo-prompt-enhancer-lib-"));
     process.env.PASEO_HOME = home;
   });
   afterAll(async () => {
@@ -128,18 +128,25 @@ describe("server library", () => {
     await rm(home, { recursive: true, force: true });
   });
 
-  it("moves the old paseo-bot data folder to the new name and links it", async () => {
-    const { migrateRenamedPluginData, pluginDataPath } = await import("../server/bot-home");
-    const { mkdir, readlink, readFile } = await import("node:fs/promises");
-    const legacy = join(home, "plugin-data", "paseo-bot");
-    await mkdir(legacy, { recursive: true });
-    await writeFile(join(legacy, "composio.json"), "{}");
-    migrateRenamedPluginData();
-    expect(await readFile(join(pluginDataPath(), "composio.json"), "utf8")).toBe("{}");
-    expect(await readlink(legacy)).toBe(pluginDataPath());
-    // Running it again leaves everything as it is.
-    migrateRenamedPluginData();
-    expect(await readlink(legacy)).toBe(pluginDataPath());
+  it("creates an isolated project without moving, linking or writing to either Bots installation", async () => {
+    const { ensureBotHome, pluginDataPath } = await import("../server/bot-home");
+    const { lstat, readdir } = await import("node:fs/promises");
+    const previous = ["paseo-bot", "paseo-bots"].map((id) => join(home, "plugin-data", id));
+    for (const dir of previous) {
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, "composio.json"), "original");
+    }
+    const own = join(home, "plugin-data", "paseo-prompt-enhancer");
+    expect(pluginDataPath()).toBe(own);
+    const { root, path } = await ensureBotHome({ botId: "bot-x" });
+    expect(root).toBe(join(own, "shared", "Prompt Enhancer"));
+    expect(path).toBe(join(root, "bot-x"));
+    await expect(readFile(join(own, "composio.json"))).rejects.toMatchObject({ code: "ENOENT" });
+    for (const dir of previous) {
+      expect((await lstat(dir)).isDirectory()).toBe(true);
+      expect(await readdir(dir)).toEqual(["composio.json"]);
+      expect(await readFile(join(dir, "composio.json"), "utf8")).toBe("original");
+    }
   });
 
   it("only gives bots skills whose SKILL.md is what the user reviewed", async () => {
@@ -196,14 +203,19 @@ describe("server library", () => {
     await expect(readlink(join(botDataPath("bot-x"), "skills", "a"))).rejects.toThrow();
   });
 
-  it("moves skills that lived in a bot's folder into the library", async () => {
-    const { migrateBotSkills, readSkill } = await import("../server/library");
-    const { botDataPath } = await import("../server/bot-home");
-    const { mkdir } = await import("node:fs/promises");
-    await mkdir(join(botDataPath("bot-old"), "skills", "legacy"), { recursive: true });
-    await writeFile(join(botDataPath("bot-old"), "skills", "legacy", "SKILL.md"), "---\nname: legacy\ndescription: Old\n---\n");
-    await migrateBotSkills();
-    expect((await readSkill({ id: "legacy" })).text).toContain("Old");
+  it("leaves old home layouts and unlinked skills untouched", async () => {
+    const { ensureBotHome, botDataPath, botsHomePath, pluginDataPath } = await import("../server/bot-home");
+    const { librarySkillPath } = await import("../server/library");
+    const id = "bot-old";
+    const folders = [join(pluginDataPath(), "home"), join(botsHomePath(), ".bots", id), join(botDataPath(id), "skills", "legacy")];
+    for (const folder of folders) {
+      await mkdir(folder, { recursive: true });
+      await writeFile(join(folder, "SKILL.md"), "original");
+    }
+    await ensureBotHome({ botId: id });
+    for (const folder of folders) expect(await readFile(join(folder, "SKILL.md"), "utf8")).toBe("original");
+    await expect(readFile(join(botDataPath(id), "SKILL.md"))).rejects.toMatchObject({ code: "ENOENT" });
+    await expect(readFile(join(librarySkillPath("legacy"), "SKILL.md"))).rejects.toMatchObject({ code: "ENOENT" });
   });
 
   it("exports a bot with its skills and redacted servers, and imports it back", async () => {
@@ -217,6 +229,7 @@ describe("server library", () => {
       ],
     };
     const { json } = await exportBot({ bot: bot("src", { skillIds: ["shared"], mcpServerIds: ["m1"] }), includeMemory: false }, library);
+    expect(JSON.parse(json).format).toBe("paseo-bots");
     expect(json).not.toContain("secret");
     const imported = await importBot({ botId: "bot-new", json });
     expect(imported.bot.skillIds).toEqual(["shared"]);
@@ -301,7 +314,7 @@ describe("MCP servers on this computer", () => {
     const { mkdtemp, mkdir, rm, writeFile } = await import("node:fs/promises");
     const { tmpdir } = await import("node:os");
     const { join } = await import("node:path");
-    const home = await mkdtemp(join(tmpdir(), "paseo-bots-home-"));
+    const home = await mkdtemp(join(tmpdir(), "paseo-prompt-enhancer-home-"));
     const previous = process.env.HOME;
     process.env.HOME = home;
     try {

@@ -370,7 +370,7 @@ function BotsSurfaceContent({ theme, layout, host, navigation, params, screen = 
   const chatHeaderTitle = (next: Selection): string => {
     const bot = allBots.find((entry) => entry.id === next.botId);
     if (!next.chatId) return next.title || t("chat.newChat");
-    const chats = bot ? queryClient.getQueryData<PaseoAgent[]>(["paseo-bots", "chats", resolveHost(bot.hostId).key, bot.id]) ?? [] : [];
+    const chats = bot ? queryClient.getQueryData<PaseoAgent[]>(["paseo-prompt-enhancer", "chats", resolveHost(bot.hostId).key, bot.id]) ?? [] : [];
     const chat = chats.find((entry) => entry.id === next.chatId);
     return chat ? displayTitle(chat.title) : bot?.name || t("common.chat");
   };
@@ -405,7 +405,7 @@ function BotsSurfaceContent({ theme, layout, host, navigation, params, screen = 
     await queryClient.invalidateQueries({ queryKey: PROJECT_STATE_QUERY_KEY });
     const refreshed = await reloadSettingsUntilBot(latest, botId);
     if (!refreshed) throw new Error(t("projects.openBotNotReady"));
-    await queryClient.invalidateQueries({ queryKey: ["paseo-bots", "chats", localHost.id, botId] });
+    await queryClient.invalidateQueries({ queryKey: ["paseo-prompt-enhancer", "chats", localHost.id, botId] });
     setProjectsView(null);
     select({ botId, chatId: null }, { open: false, section: null });
   };
@@ -551,7 +551,7 @@ function BotsSurfaceContent({ theme, layout, host, navigation, params, screen = 
       });
       return;
     }
-    const chats = queryClient.getQueryData<PaseoAgent[]>(["paseo-bots", "chats", botHost.key, bot.id]) ?? [];
+    const chats = queryClient.getQueryData<PaseoAgent[]>(["paseo-prompt-enhancer", "chats", botHost.key, bot.id]) ?? [];
     const workspaceId = chats.find((chat) => chat.workspaceId)?.workspaceId;
     menu.open({
       anchor,
@@ -664,7 +664,7 @@ function BotsSurfaceContent({ theme, layout, host, navigation, params, screen = 
           try {
             const { title } = await suggestTitle({ agentId: chat.id });
             await renameChat({ agentId: chat.id, title });
-            await queryClient.invalidateQueries({ queryKey: ["paseo-bots", "chats", botHost.key, bot.id] });
+            await queryClient.invalidateQueries({ queryKey: ["paseo-prompt-enhancer", "chats", botHost.key, bot.id] });
             toast.show(t("surface.autoRenamed", { title }), { variant: "success" });
           } catch (error) {
             toast.error(t("surface.autoRenameError", { error: errorText(error) }));
@@ -681,7 +681,7 @@ function BotsSurfaceContent({ theme, layout, host, navigation, params, screen = 
             await botHost.api.agents.ref(chat.id).archive();
             if (selection?.chatId === chat.id && selectionRef.current === selectionKey) setSelection({ botId: bot.id, chatId: null });
             if (context.pinned) updateUi(unpin);
-            await queryClient.invalidateQueries({ queryKey: ["paseo-bots", "chats", botHost.key, bot.id] });
+            await queryClient.invalidateQueries({ queryKey: ["paseo-prompt-enhancer", "chats", botHost.key, bot.id] });
           } catch (error) {
             toast.error(t("surface.archiveError", { error: errorText(error) }));
           }
@@ -1080,7 +1080,7 @@ function BotsSurfaceContent({ theme, layout, host, navigation, params, screen = 
           onSubmit={async (title) => {
             await renameChat({ agentId: renamingChat.chat.id, title });
             const botHost = resolveHost(renamingChat.bot.hostId);
-            await queryClient.invalidateQueries({ queryKey: ["paseo-bots", "chats", botHost.key, renamingChat.bot.id] });
+            await queryClient.invalidateQueries({ queryKey: ["paseo-prompt-enhancer", "chats", botHost.key, renamingChat.bot.id] });
           }}
         />
       ) : null}
@@ -1235,8 +1235,8 @@ function SelectedChat({ visible, colors, theme, bot, library, selection, selecti
         attachments: message.attachments,
         clientMessageId: message.messageId,
       });
-      void queryClient.invalidateQueries({ queryKey: ["paseo-bots", "all-workspaces", host.key] });
-      await queryClient.invalidateQueries({ queryKey: ["paseo-bots", "chats", host.key, bot.id] });
+      void queryClient.invalidateQueries({ queryKey: ["paseo-prompt-enhancer", "all-workspaces", host.key] });
+      await queryClient.invalidateQueries({ queryKey: ["paseo-prompt-enhancer", "chats", host.key, bot.id] });
       onStarted(id);
     } finally {
       release();
@@ -1273,7 +1273,7 @@ function SelectedChat({ visible, colors, theme, bot, library, selection, selecti
     if (!chatId) return;
     if (!host.api) throw new Error(t("surface.offline", { host: host.label }));
     await host.api.agents.ref(chatId).archive();
-    void queryClient.invalidateQueries({ queryKey: ["paseo-bots", "chats", host.key, bot.id] });
+    void queryClient.invalidateQueries({ queryKey: ["paseo-prompt-enhancer", "chats", host.key, bot.id] });
     onArchived(chatId, kind);
   };
 

@@ -62,7 +62,7 @@ export function useHostResolver(local: LocalHost): (hostId: string | null) => Bo
 
 export function useProviders(host: BotHost) {
   return useQuery({
-    queryKey: ["paseo-bots", "providers", host.key],
+    queryKey: ["paseo-prompt-enhancer", "providers", host.key],
     enabled: !!host.api,
     staleTime: 60_000,
     queryFn: async () => {
@@ -74,7 +74,7 @@ export function useProviders(host: BotHost) {
 
 export function useAgentProfiles(host: BotHost) {
   return useQuery({
-    queryKey: ["paseo-bots", "profiles", host.key],
+    queryKey: ["paseo-prompt-enhancer", "profiles", host.key],
     enabled: !!host.api,
     staleTime: 60_000,
     queryFn: async () => (await host.api!.config.get()).config.agentProfiles ?? [],
@@ -83,7 +83,7 @@ export function useAgentProfiles(host: BotHost) {
 
 export function useHostWorkspaces(host: BotHost) {
   return useQuery({
-    queryKey: ["paseo-bots", "workspaces", host.key],
+    queryKey: ["paseo-prompt-enhancer", "workspaces", host.key],
     enabled: !!host.api,
     staleTime: 30_000,
     queryFn: async () => {
@@ -107,7 +107,7 @@ export function useBotChats(host: BotHost, bot: string | BotChatIdentity) {
       : { id: bot.id, name: bot.name, cwd: bot.cwd, chatWorkspace: bot.chatWorkspace, ...(projectBinding ? { projectBinding } : {}) };
   const enabled = !!host.api && (!projectBinding || (host.isLocal && projectBinding.enabled));
   return useQuery({
-    queryKey: ["paseo-bots", "chats", host.key, botId],
+    queryKey: ["paseo-prompt-enhancer", "chats", host.key, botId],
     enabled,
     // The local host also pushes agent updates (useChatInvalidation), but a host can stop
     // delivering them (#35), so every host is polled as a fallback.
@@ -120,7 +120,7 @@ export function useBotChats(host: BotHost, bot: string | BotChatIdentity) {
       if (typeof host.api!.workspaces?.list === "function") {
         try {
           const workspaces = await queryClient.fetchQuery({
-            queryKey: ["paseo-bots", "all-workspaces", host.key],
+            queryKey: ["paseo-prompt-enhancer", "all-workspaces", host.key],
             staleTime: 15_000,
             queryFn: async () => (await host.api!.workspaces.list({ filter: { includeBackground: true } })).entries,
           });
@@ -148,7 +148,7 @@ export function useChatInvalidation() {
       if (timer) return;
       timer = setTimeout(() => {
         timer = null;
-        void queryClient.invalidateQueries({ queryKey: ["paseo-bots", "chats"] });
+        void queryClient.invalidateQueries({ queryKey: ["paseo-prompt-enhancer", "chats"] });
       }, 500);
     });
     // The daemon only sends agent updates to sessions that subscribed through a list request.
@@ -171,7 +171,7 @@ export function useChatInvalidation() {
 /** The host's Paseo-tools settings for a provider, and a way to turn them on. */
 export function usePaseoTools(host: BotHost, provider: string) {
   const queryClient = useQueryClient();
-  const key = ["paseo-bots", "paseo-tools", host.key];
+  const key = ["paseo-prompt-enhancer", "paseo-tools", host.key];
   const config = useQuery({
     queryKey: key,
     enabled: !!host.api,

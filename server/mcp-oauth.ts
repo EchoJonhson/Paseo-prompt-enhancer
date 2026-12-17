@@ -6,7 +6,7 @@ import type { FetchLike } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { z } from "zod";
 import type { LibraryMcpServer, McpServerConfig } from "../shared/bot";
 import type { McpOAuthStatus } from "../shared/mcp-oauth";
-import { PLUGIN_VERSION } from "../shared/version";
+import { PLUGIN_ID, PLUGIN_NAME, PLUGIN_VERSION } from "../shared/version";
 import { pluginDataPath } from "./bot-home";
 import { atomicWrite, ensureRealDirectory, readRegularText } from "./files";
 import type { BotsHost } from "./host";
@@ -88,7 +88,7 @@ export class McpOAuth {
   private serial<T>(id: string, action: () => Promise<T>): Promise<T> {
     const previous = this.operations.get(id) ?? Promise.resolve();
     const next = previous.catch(() => {}).then(async () => {
-      if (this.stopped) throw new OAuthNotice("The plugin is stopping. Reopen Bots and try again.");
+      if (this.stopped) throw new OAuthNotice("The plugin is stopping. Reopen Prompt Enhancer and try again.");
       const controller = new AbortController(); this.controllers.set(id, controller);
       try { return await action(); } finally { if (this.controllers.get(id) === controller) this.controllers.delete(id); }
     });
@@ -132,11 +132,11 @@ export class McpOAuth {
   }
 
   private async redirectUrl(): Promise<string> {
-    if (this.stopped) throw new OAuthNotice("The plugin is stopping. Reopen Bots and try again.");
+    if (this.stopped) throw new OAuthNotice("The plugin is stopping. Reopen Prompt Enhancer and try again.");
     const pending = this.pendingPort = this.port();
     const port = await pending;
     if (this.pendingPort === pending) this.pendingPort = null;
-    if (this.stopped) throw new OAuthNotice("The plugin is stopping. Reopen Bots and try again.");
+    if (this.stopped) throw new OAuthNotice("The plugin is stopping. Reopen Prompt Enhancer and try again.");
     return `http://127.0.0.1:${port}/mcp-oauth/callback`;
   }
 
@@ -187,7 +187,7 @@ export class McpOAuth {
     const provider: OAuthClientProvider = {
       redirectUrl: login?.redirectUrl ?? entry.redirectUrl,
       clientMetadata: {
-        client_name: "Paseo Bots", redirect_uris: [login?.redirectUrl ?? entry.redirectUrl!],
+        client_name: PLUGIN_NAME, redirect_uris: [login?.redirectUrl ?? entry.redirectUrl!],
         grant_types: ["authorization_code", "refresh_token"], response_types: ["code"],
         token_endpoint_auth_method: entry.client?.client_secret ? "client_secret_basic" : "none",
         ...({ application_type: "native" } as object),
@@ -274,7 +274,7 @@ export class McpOAuth {
         const headers = new Headers(config.headers);
         headers.delete("authorization"); headers.delete("cookie"); headers.delete("host");
         headers.set("Accept", "application/json, text/event-stream"); headers.set("Content-Type", "application/json");
-        const challenge = await oauthFetch(config.url, { headersOnly: true })(config.url, { method: config.type === "sse" ? "GET" : "POST", signal: this.controllers.get(id)!.signal, headers, ...(config.type === "http" ? { body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "paseo-bots", version: PLUGIN_VERSION } } }) } : {}) });
+        const challenge = await oauthFetch(config.url, { headersOnly: true })(config.url, { method: config.type === "sse" ? "GET" : "POST", signal: this.controllers.get(id)!.signal, headers, ...(config.type === "http" ? { body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: PLUGIN_ID, version: PLUGIN_VERSION } } }) } : {}) });
         const hints = extractWWWAuthenticateParams(challenge);
         await challenge.body?.cancel();
         await auth(provider, { serverUrl: config.url, fetchFn: fetch, ...hints });

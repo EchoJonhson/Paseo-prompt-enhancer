@@ -35,7 +35,7 @@ const cache=new Map(),overlays=new Map();let browser,clientSocket,page;const soc
    let body;try{body=JSON.parse(message.toString())}catch{ws.send(message);return}
    function visit(v){
     if(!v||typeof v!=='object')return;
-    if(bundle&&v.id==='paseo-bots'&&'clientBundleHash'in v){v.clientBundle=bundle;v.clientBundleHash=crypto.createHash('sha256').update(bundle).digest('hex');result.bundleReplacements++}
+    if(bundle&&v.id==='paseo-prompt-enhancer'&&'clientBundleHash'in v){v.clientBundle=bundle;v.clientBundleHash=crypto.createHash('sha256').update(bundle).digest('hex');result.bundleReplacements++}
     if(v.id&&v.provider&&v.cwd&&v.labels){cache.set(v.id,{...v});if(overlays.has(v.id)){v.title=overlays.get(v.id);result.overlayApplications=(result.overlayApplications||0)+1}}
     for(const child of Object.values(v))if(typeof child==='object')visit(child);
    }visit(body);ws.send(JSON.stringify(body));

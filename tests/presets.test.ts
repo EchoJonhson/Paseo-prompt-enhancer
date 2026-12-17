@@ -38,7 +38,7 @@ describe("defaults and presets", () => {
 describe("team files", () => {
   let home: string;
   beforeAll(async () => {
-    home = await mkdtemp(join(tmpdir(), "paseo-bots-team-"));
+    home = await mkdtemp(join(tmpdir(), "paseo-prompt-enhancer-team-"));
     process.env.PASEO_HOME = home;
   });
   afterAll(async () => {
@@ -51,6 +51,7 @@ describe("team files", () => {
     const routine = { id: "rt", name: "Daily", prompt: "p", enabled: true, schedule: { kind: "cron" as const, expression: "0 9 * * *" }, resultsChatId: "chat-1", createdAt: "" };
     const bots = [makeBot({ id: "bot-a", name: "Inbox", apps: ["gmail"], contactBots: "allow", routines: [routine] }), makeBot({ id: "bot-b", name: "Scout" })];
     const { json } = await exportTeam({ bots, groups: [], includeMemory: false }, EMPTY_LIBRARY);
+    expect(JSON.parse(json).format).toBe("paseo-bots-team");
     expect(isTeamFile(json)).toBe(true);
     const imported = await importTeam({ json });
     expect(imported.bots.map((entry) => entry.bot.name)).toEqual(["Inbox", "Scout"]);

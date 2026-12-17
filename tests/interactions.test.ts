@@ -109,7 +109,7 @@ describe("interactive card delivery", () => {
   beforeAll(async () => {
     const temporaryRoot = process.env.HS_TEMP || join(homedir(), "Temp");
     await mkdir(temporaryRoot, { recursive: true });
-    root = await mkdtemp(join(temporaryRoot, "paseo-bots-interactions-"));
+    root = await mkdtemp(join(temporaryRoot, "paseo-prompt-enhancer-interactions-"));
   });
   afterAll(async () => { await rm(root, { recursive: true, force: true }); });
 
@@ -119,7 +119,7 @@ describe("interactive card delivery", () => {
     const host = fakeHost([makeBot()]);
     const sent: { text: string; options: { messageId: string } }[] = [];
     const projected = new Map<string, unknown>();
-    const append = vi.fn(async (item: unknown) => { const row = item as { id: string }; projected.set(row.id, { ...row, pluginId: "paseo-bots" }); });
+    const append = vi.fn(async (item: unknown) => { const row = item as { id: string }; projected.set(row.id, { ...row, pluginId: "paseo-prompt-enhancer" }); });
     const refetch = vi.fn(async () => ({ entries: [...projected.values()].map((item) => ({ item })), hasOlder: false, error: null, startCursor: null }));
     const send = vi.fn(async (text: string, options: { messageId: string }) => { sent.push({ text, options }); });
     const refresh = vi.fn(async () => ({ agent: { labels: { [BOT_LABEL]: "bot-1" }, archivedAt: null as string | null } }));
@@ -133,7 +133,7 @@ describe("interactive card delivery", () => {
     const f = fixture();
     const card = await f.create();
     expect(await f.store.restore("chat-1", f.host)).toBe(0);
-    f.projected.clear();
+    f.projected.set(card.id, { type: "plugin", pluginId: "paseo-bots", id: card.id, ...INTERACTION_CARD, data: card });
     expect(await f.store.restore("chat-1", f.host)).toBe(1);
     expect(f.projected.size).toBe(1);
     expect(await f.store.restore("chat-1", f.host)).toBe(0);
@@ -376,7 +376,7 @@ describe("interactive timeline presentation", () => {
   it("shows typed cards, hides their completed tool call, and makes their contents searchable", () => {
     const entries = [
       entry({ type: "tool_call", callId: "call-1", name: "bots.show_card", status: "completed", detail: { type: "unknown", input: null, output: JSON.stringify({ cardId: card.id, status: "pending" }) } }, 1),
-      entry({ type: "plugin", pluginId: "paseo-bots", id: card.id, ...INTERACTION_CARD, data: card }, 2),
+      entry({ type: "plugin", pluginId: "paseo-prompt-enhancer", id: card.id, ...INTERACTION_CARD, data: card }, 2),
     ];
     const rows = buildRows(entries, false);
     expect(rows).toHaveLength(1);
@@ -398,9 +398,9 @@ describe("interactive timeline presentation", () => {
     const entries = [
       entry({ type: "tool_call", callId: "call-1", name: "bots.show_card", status: "failed", error: "No timeline" }, 1),
       entry({ type: "tool_call", callId: "call-2", name: "bots.show_card", status: "completed", error: "MCP execution failed" }, 2),
-      entry({ type: "plugin", pluginId: "other", id: card.id, ...INTERACTION_CARD, data: card }, 2),
-      entry({ type: "plugin", pluginId: "paseo-bots", id: card.id, ...INTERACTION_CARD, data: {} }, 3),
-      entry({ type: "plugin", pluginId: "paseo-bots", id: card.id, kind: INTERACTION_CARD.kind, version: 99, data: card }, 4),
+      entry({ type: "plugin", pluginId: "paseo-bots", id: card.id, ...INTERACTION_CARD, data: card }, 2),
+      entry({ type: "plugin", pluginId: "paseo-prompt-enhancer", id: card.id, ...INTERACTION_CARD, data: {} }, 3),
+      entry({ type: "plugin", pluginId: "paseo-prompt-enhancer", id: card.id, kind: INTERACTION_CARD.kind, version: 99, data: card }, 4),
     ];
     expect(buildRows(entries, false)).toMatchObject([{ kind: "tool", status: "failed" }, { kind: "tool", status: "completed", error: "MCP execution failed" }]);
   });
@@ -417,7 +417,7 @@ describe("interactive timeline presentation", () => {
     const text = interactionReplyText(answered, answered.response);
     const messageId = `bots-card-${card.id}`;
     const rows = buildRows([
-      entry({ type: "plugin", pluginId: "paseo-bots", ...INTERACTION_CARD, data: answered }, 1),
+      entry({ type: "plugin", pluginId: "paseo-prompt-enhancer", ...INTERACTION_CARD, data: answered }, 1),
       entry({ type: "user_message", text, messageId, clientMessageId: messageId }, 2),
     ], false);
     expect(rows[1]).toMatchObject({ kind: "user", text, messageId, cardReply: "Reply to Ada\n\nApproved draft\n\nHello Ada!\nTuesday at noon." });
@@ -433,13 +433,13 @@ describe("interactive timeline presentation", () => {
     for (const message of [
       { text }, { text, messageId: "other" }, { text, messageId, clientMessageId: "other" }, { text: `${text} Changed`, messageId },
     ]) {
-      const rows = buildRows([entry({ type: "plugin", pluginId: "paseo-bots", ...INTERACTION_CARD, data: answered }, 1), entry({ type: "user_message", ...message }, 2)], false);
+      const rows = buildRows([entry({ type: "plugin", pluginId: "paseo-prompt-enhancer", ...INTERACTION_CARD, data: answered }, 1), entry({ type: "user_message", ...message }, 2)], false);
       expect(rows[1]).not.toHaveProperty("cardReply");
     }
     for (const item of [
       { type: "plugin", pluginId: "other", ...INTERACTION_CARD, data: answered },
-      { type: "plugin", pluginId: "paseo-bots", ...INTERACTION_CARD, data: card },
-      { type: "plugin", pluginId: "paseo-bots", ...INTERACTION_CARD, data: { ...answered, response: { ...answered.response, selected: ["invented"] } } },
+      { type: "plugin", pluginId: "paseo-prompt-enhancer", ...INTERACTION_CARD, data: card },
+      { type: "plugin", pluginId: "paseo-prompt-enhancer", ...INTERACTION_CARD, data: { ...answered, response: { ...answered.response, selected: ["invented"] } } },
     ]) {
       const rows = buildRows([entry(item, 1), entry({ type: "user_message", text, messageId }, 2)], false);
       expect(rows.at(-1)).not.toHaveProperty("cardReply");

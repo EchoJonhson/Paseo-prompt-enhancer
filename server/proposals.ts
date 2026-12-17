@@ -1,3 +1,4 @@
+import { PLUGIN_ID } from "../shared/version";
 import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -160,7 +161,7 @@ export async function retryProposalNotifications(host: BotsHost, options: { wait
     if (options.agentId && proposal.agentId !== options.agentId) continue;
     if (options.waitingOnly && proposal.notification?.status !== "waiting") continue;
     const status = proposal.status === "pending" ? values.proposalDecisions?.find((entry) => entry.id === proposal.id)?.status : proposal.notification && (proposal.notification.status === "pending" || proposal.notification.status === "waiting") ? proposal.status : null;
-    if (status) await completeProposal(proposal.id, status, host, options.stopped).catch((error: unknown) => console.error("paseo-bots: couldn't finish a proposal decision", error));
+    if (status) await completeProposal(proposal.id, status, host, options.stopped).catch((error: unknown) => console.error(`${PLUGIN_ID}: couldn't finish a proposal decision`, error));
   }
 }
 
@@ -172,7 +173,7 @@ export function registerProposalNotifications(server: PluginServerContext, host:
     // send() invokes lifecycle hooks; never await delivery from inside such a hook.
     if (stopped) return Promise.resolve();
     const task = retryProposalNotifications(host, { ...options, stopped: () => stopped })
-      .catch((error: unknown) => console.error("paseo-bots: couldn't retry proposal notifications", error));
+      .catch((error: unknown) => console.error(`${PLUGIN_ID}: couldn't retry proposal notifications`, error));
     tasks.add(task);
     void task.finally(() => tasks.delete(task));
     return task;

@@ -7,6 +7,7 @@ import { botDataPath } from "./bot-home";
 import { librarySkillPath, type ImportedSkill } from "./library";
 import { atomicWrite, ensureRealDirectory, missingFile, readRegularText, safeFileParts } from "./files";
 
+// Portable file format tags stay compatible with Bots and are independent of the plugin ID.
 const FORMAT = "paseo-bots";
 /** Files exported before the plugin was renamed. */
 const FORMATS = z.enum([FORMAT, "paseo-bot"]);

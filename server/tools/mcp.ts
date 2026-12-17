@@ -1,7 +1,7 @@
 import { z, type ZodType } from "zod";
 import type { Bot } from "../../shared/bot";
 import type { BotToolName } from "../../shared/bot-tools";
-import { PLUGIN_VERSION } from "../../shared/version";
+import { PLUGIN_ID, PLUGIN_VERSION } from "../../shared/version";
 import type { BotsHost } from "../host";
 import type { Relay } from "../relay";
 
@@ -72,7 +72,7 @@ export async function answerMcp(message: JsonRpcRequest, tools: readonly BotTool
   switch (message.method) {
     case "initialize": {
       const requested = typeof message.params?.protocolVersion === "string" ? message.params.protocolVersion : PROTOCOL_VERSION;
-      return ok({ protocolVersion: requested, capabilities: { tools: { listChanged: false } }, serverInfo: { name: "paseo-bots", version: PLUGIN_VERSION } });
+      return ok({ protocolVersion: requested, capabilities: { tools: { listChanged: false } }, serverInfo: { name: PLUGIN_ID, version: PLUGIN_VERSION } });
     }
     case "ping":
       return ok({});

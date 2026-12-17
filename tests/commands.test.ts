@@ -9,7 +9,7 @@ import { makeBot } from "./helpers";
 describe("allowed commands", () => {
   let home: string;
   beforeAll(async () => {
-    home = await mkdtemp(join(tmpdir(), "paseo-bots-commands-"));
+    home = await mkdtemp(join(tmpdir(), "paseo-prompt-enhancer-commands-"));
     process.env.PASEO_HOME = home;
   });
   afterAll(async () => {

@@ -150,7 +150,7 @@ describe("turn footers", () => {
       [
         user("q", 0),
         assistant("done", 8000),
-        entry({ type: "plugin", pluginId: "paseo-bots", id: "run-1", kind: "routine-run", version: 1, data: card }, { at: 60_000 }),
+        entry({ type: "plugin", pluginId: "paseo-prompt-enhancer", id: "run-1", kind: "routine-run", version: 1, data: card }, { at: 60_000 }),
         entry({ type: "plugin", pluginId: "other", id: "x", kind: "routine-run", version: 1, data: card }, { at: 61_000 }),
       ],
       false,

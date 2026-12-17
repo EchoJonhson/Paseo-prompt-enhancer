@@ -46,7 +46,7 @@ export function OverviewSection({ colors, bot, library, groups, localHost, onSet
   const promptBot = useDebounced(bot, 600);
   const prompt = useQuery({
     // The server reads skills and teams from the saved settings, so changes there recompose too.
-    queryKey: ["paseo-bots", "prompt", JSON.stringify(promptBot), host.isLocal, JSON.stringify(library.skills), JSON.stringify(groups)],
+    queryKey: ["paseo-prompt-enhancer", "prompt", JSON.stringify(promptBot), host.isLocal, JSON.stringify(library.skills), JSON.stringify(groups)],
     queryFn: () => compose({ bot: promptBot, local: host.isLocal }),
     // Keep the previous composition while edits recompose it, so the card doesn't jump.
     placeholderData: (previous) => previous,

@@ -13,7 +13,7 @@ interface ActivityAgent {
 type Observation = { at: number; turn: string | null; status?: string; usage: string };
 const observations = new Map<string, Observation>();
 const dates = new Map<string, number>();
-const STORAGE_KEY = "paseo-bots:chat-activity:v1";
+const STORAGE_KEY = "paseo-prompt-enhancer:chat-activity:v1";
 const LIMIT = 2000;
 let loaded = false;
 const date = (value?: string | null) => Date.parse(value ?? "") || 0;

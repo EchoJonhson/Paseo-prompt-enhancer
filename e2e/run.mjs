@@ -1,4 +1,4 @@
-// End-to-end walkthrough of paseo-bots: an isolated Paseo daemon with the scripted
+// End-to-end walkthrough of paseo-prompt-enhancer: an isolated Paseo daemon with the scripted
 // provider, this checkout installed as a plugin, and Paseo's web UI in headless Chromium.
 // Usage: node run.mjs [--keep]   (see README.md)
 import { execFileSync } from "node:child_process";
@@ -18,7 +18,7 @@ fs.mkdirSync(out, { recursive: true });
 const bin = path.join(here, "node_modules", ".bin");
 const env = await startScriptedEnv({
   pluginSource: path.join(here, "node_modules", "paseo-scripted-provider"),
-  extraPlugins: [{ source: plugin, id: "paseo-bots" }],
+  extraPlugins: [{ source: plugin, id: "paseo-prompt-enhancer" }],
   script: JSON.parse(fs.readFileSync(path.join(here, "script.json"), "utf8")),
   keep,
   extraEnv: { PATH: `${bin}${path.delimiter}${process.env.PATH}`, PASEO_WEB_UI_ENABLED: "true" },
@@ -33,7 +33,7 @@ function reply(steps) {
   script.scenarios.default = steps;
   fs.writeFileSync(env.ws.scriptFile, JSON.stringify(script, null, 2));
 }
-const settings = () => JSON.parse(fs.readFileSync(path.join(home, "plugin-settings", "paseo-bots", "bots.json"), "utf8")).values;
+const settings = () => JSON.parse(fs.readFileSync(path.join(home, "plugin-settings", "paseo-prompt-enhancer", "bots.json"), "utf8")).values;
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
 const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
@@ -135,7 +135,7 @@ try {
   });
 
   await run("Notify about replies in chats you aren't reading", async () => {
-    const logs = paseo("plugin", "logs", "paseo-bots");
+    const logs = paseo("plugin", "logs", "paseo-prompt-enhancer");
     check(/Reply notification for Assistant: sent/.test(logs), "no reply notification was sent");
   });
 

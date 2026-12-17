@@ -94,7 +94,7 @@ describe("Composio browser sign-in", () => {
     const status = await composio.status();
     expect(status).toEqual({ configured: true, keyHint: null, account: { email: "me@example.com", organization: "Personal" }, login: null, loginError: null });
     expect(JSON.stringify(status)).not.toContain(key);
-    const file = join(home, "plugin-data", "paseo-bots", "composio.json");
+    const file = join(home, "plugin-data", "paseo-prompt-enhancer", "composio.json");
     expect(JSON.parse(await readFile(file, "utf8")).apiKey).toBe(key);
     expect((await stat(file)).mode & 0o077).toBe(0);
     expect((await composio.session()).headers).toEqual(auth);

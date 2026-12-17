@@ -147,7 +147,7 @@ export function ImportSheet({ colors, onClose, onImport }: { colors: Colors; onC
   const [json, setJson] = useState("");
   const [error, setError] = useState<string | null>(null);
   const readSources = useRpc(mcpSourcesRpc);
-  const sources = useQuery({ queryKey: ["paseo-bots", "mcp-sources"], queryFn: () => readSources({}) });
+  const sources = useQuery({ queryKey: ["paseo-prompt-enhancer", "mcp-sources"], queryFn: () => readSources({}) });
   return (
     <Modal title={t("importSheet.title")} open onOpenChange={(open) => !open && onClose()}>
       <Modal.Content contentContainerStyle={{ gap: 0 }}>

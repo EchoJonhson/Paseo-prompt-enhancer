@@ -53,7 +53,7 @@ function routineMeta(routine: Routine, run: RoutineRun | undefined, next: Date |
   return parts.join(" · ");
 }
 
-const ROUTINES_KEY = ["paseo-bots", "routines"];
+const ROUTINES_KEY = ["paseo-prompt-enhancer", "routines"];
 const UPCOMING = 6;
 const UPCOMING_DAYS = 7;
 const RECENT = 10;
@@ -100,7 +100,7 @@ export function RoutinesSection({ colors, bot, localHost, onPatch, flush, onOpen
       if (started.status === "running") toast.show(t("routines.started", { routine: routine.name, bot: bot.name }), { variant: "success" });
       else if (started.status === "skipped-busy") toast.show(t("routines.stillWorking", { routine: routine.name }));
       else toast.error(started.error ?? t("routines.couldNotStart"));
-      void queryClient.invalidateQueries({ queryKey: ["paseo-bots"] });
+      void queryClient.invalidateQueries({ queryKey: ["paseo-prompt-enhancer"] });
     } catch (error) {
       toast.error(errorText(error));
     }
@@ -453,7 +453,7 @@ function WebhookRows({ colors, routineId }: { colors: Colors; routineId: string 
   const webhook = useRpc(routineWebhookRpc);
   const toast = useToast();
   const queryClient = useQueryClient();
-  const key = ["paseo-bots", "webhook", routineId];
+  const key = ["paseo-prompt-enhancer", "webhook", routineId];
   const url = useQuery({ queryKey: key, queryFn: () => webhook({ routineId }) });
   const t = useStrings(panelStrings);
 

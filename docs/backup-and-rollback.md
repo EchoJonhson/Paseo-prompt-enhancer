@@ -1,101 +1,84 @@
 # 备份与回滚
 
-[返回 README](../README.md) · [本地安装](../README.md#本地安装)
+[返回 README](../README.md) · [安装方式](../README.md#install) · [模型连接](../README.md#models)
 
-**已有安装先停在这里。** 切换前让正在运行的 Bot 对话和例行任务结束，避开下一次触发时间，确认连接的是本机 daemon。不要为扩展版另起一个 ID，也不要直接删除原目录。备份可能含私人数据，请留在仓库外。
+## 先确认插件身份
 
-<details>
-<summary><strong>备份当前安装</strong> · 在目标主机的同一个终端中执行</summary>
+| 插件 | 安装 ID | 数据归属 |
+| --- | --- | --- |
+| 提示词优化 · Prompt Enhancer 1.0.0 | `paseo-prompt-enhancer` | 新版独立的数据和设置 |
+| 原版 Bots 或早期沿用 Bots ID 的扩展版 | `paseo-bots` | 保留在原安装下，不自动迁移 |
 
-以下示例针对本地 daemon。确认 `PASEO_HOME` 与 `paseo daemon status` 一致，使用自定义主目录时先设置正确路径。记下原安装来源、版本或 Git 提交，保留原目录。若原来是托管安装，也要保存可重装的来源和版本。
+从旧 ID 开始使用独立版时，在新目录按 [README](../README.md#install) 安装即可。保留旧版来源、目录和注册信息。首次打开看不到旧机器人或项目开关是预期行为。请按需重新选择模型和启用项目，不要把两个 ID 的目录互相覆盖。
+
+## 更新前备份
+
+在运行目标 daemon 的主机上操作。下面的命令适用于 Bash 或 Zsh。先核对本地主目录、插件来源与状态。等待相关对话和优化请求结束，避开例行任务触发时间。若使用自定义主目录，请先设置正确的 `PASEO_HOME`。
 
 ```bash
 export PASEO_HOME="${PASEO_HOME:-$HOME/.paseo}"
 paseo daemon status
-paseo plugin ls paseo-bots
+paseo plugin ls
 paseo ls -g --background
 ```
 
+选择要备份的 ID。若两份插件都在用，请分别执行。保存安装记录和两类目录后，脚本会逐项比较副本。备份可能含私人数据，请放在仓库外，不要上传。
+
 ```bash
-umask 077
-backup="$(mktemp -d "$HOME/paseo-bots-backup.XXXXXXXX")" && (
+id=paseo-prompt-enhancer
+# 备份旧版时改为 id=paseo-bots
+(
   set -eu
-  paseo plugin ls paseo-bots --json > "$backup/installation.json"
+  umask 077
+  backup="$(mktemp -d "$HOME/${id}-backup.XXXXXXXX")"
+  paseo plugin ls "$id" --json > "$backup/installation.json"
   for group in plugin-data plugin-settings; do
-    dir="$PASEO_HOME/$group/paseo-bots"
-    if [ -d "$dir" ]; then
-      cp -Rp "$dir" "$backup/$group"
-      diff -qr "$dir" "$backup/$group"
+    src="$PASEO_HOME/$group/$id"
+    if [ -d "$src" ]; then
+      cp -Rp "$src" "$backup/$group"
+      diff -qr "$src" "$backup/$group"
+    else
+      printf 'Missing  %s\n' "$src"
     fi
   done
-  printf 'Backup OK  %s\n' "$backup"
+  printf 'Backup  %s\n' "$backup"
 )
 ```
 
-看到 `Backup OK` 后核对备份目录内容。若找不到预期的数据或设置，先检查主机和路径，暂停切换。
+核对输出目录。若缺少预期文件，先查明原因再更新。目录安装还需在源码目录记录 `git rev-parse HEAD` 并单独保存未提交改动。托管 Git 安装请记录安装来源和原始提交号。以上备份只含插件安装记录、数据和设置，不含完整 daemon 数据库、CLI 配置或内存中的会话密钥。
 
-</details>
+## 更新独立版
 
-<details>
-<summary><strong>切换两个本地目录版本</strong> · 保留数据，支持反向切换</summary>
+- **托管 Git 安装**　确认来源后运行 `paseo plugin update paseo-prompt-enhancer`。Paseo 管理安装目录和依赖，不要在托管目录里手工修改文件。
+- **本地目录安装**　在已登记的源码目录中确认工作区干净，保留上一提交号。切换到已审查的目标提交后，在该目录运行 `npm ci --omit=dev --ignore-scripts`，再运行 `paseo plugin reload paseo-prompt-enhancer`。若依赖准备失败，请先恢复旧代码与依赖。
 
-仅用于当前来源和目标均为独立的本地目录、原插件正在运行且已完成备份的情况。若原安装由 npm、Git 或注册表托管，先确认能从原来源恢复，别套用目录切换步骤。以下操作会短暂停用 Bots。先在新仓库根目录记录路径，把 `old` 改为上一步列出的真实旧目录。
+## 选择回滚方式
 
-```bash
-old="/absolute/path/to/previous/paseo-bots"
-new="$PWD"
-```
+### 回到保留的 Bots 或早期扩展版
 
-同 ID 不能覆盖安装。先停用，临时移开现有数据和设置，移除旧注册后归位，再安装目标。函数内部使用 Bash 执行恢复逻辑。请在同一终端定义并执行。
+仅在旧版仍已注册且需要恢复使用时执行。若旧版一直处于运行状态，可跳过启用步骤。停用独立版不会把新数据写入旧版。
 
 ```bash
-switch_bots() {
-  bash -s -- "$1" "$backup" <<'BASH'
-  set -eu
-  backup="$2"
-  id=paseo-bots
-  h="${PASEO_HOME:?}"
-  test -f "$1/paseo-plugin.json"
-  test -d "$1/node_modules"
-  test -f "${backup:?}/installation.json"
-  test ! -e "$h/plugins/$id"
-  hold="$(mktemp -d "$h/bots-switch.XXXXXXXX")"
-  printf 'Temporary directory  %s\n' "$hold"
-  restore_bots() {
-    for group in plugin-data plugin-settings; do
-      if [ -d "$hold/$group" ]; then
-        test ! -e "$h/$group/$id" || return 1
-        mkdir -p "$h/$group"
-        mv "$hold/$group" "$h/$group/$id"
-      fi
-    done
-  }
-  paseo plugin disable "$id"
-  paseo plugin ls "$id" | grep -E '^paseo-bots[[:space:]]+disabled[[:space:]]'
-  trap restore_bots EXIT
-  for group in plugin-data plugin-settings; do
-    if [ -d "$h/$group/$id" ]; then
-      mv "$h/$group/$id" "$hold/$group"
-    fi
-  done
-  paseo plugin remove "$id"
-  restore_bots
-  trap - EXIT
-  paseo plugin install "$1" --id "$id"
-  paseo plugin ls "$id" | grep -E '^paseo-bots[[:space:]]+running[[:space:]]'
-BASH
-}
-test -f "$old/paseo-plugin.json" && test "$old" != "$new" && switch_bots "$new"
-```
-
-检查 `paseo plugin logs paseo-bots`、原有机器人和项目开关。若新版已注册且需要回退，确认无活动任务后执行以下命令，保留当前数据。
-
-```bash
-switch_bots "$old"
+paseo plugin disable paseo-prompt-enhancer
+paseo plugin ls paseo-prompt-enhancer
+paseo plugin enable paseo-bots
 paseo plugin ls paseo-bots
-paseo plugin logs paseo-bots
 ```
 
-如果中途失败，先检查插件列表及临时目录。若数据尚在临时目录，请先核对并归位，保留冲突副本。若已经移除注册且数据已归位，用 `paseo plugin install "$old" --id paseo-bots` 恢复。若旧版仍注册但已停用，用 `paseo plugin enable paseo-bots`。不要用旧备份直接覆盖新增数据。
+### 回到独立版的上一提交
 
-</details>
+先备份当前数据，保留更新后新增的内容。以下两种情况都应使用 **同一插件 ID**。
+
+- **本地目录**　确认没有未提交改动，回到原安装目录，用 `git switch --detach <原提交号>` 切回已记录的版本。将占位符替换为真实提交号。重新准备运行依赖并重载插件。
+- **托管 Git**　先停用现有版本。若需要保留现有注册和目录，可在独立的临时主机上用原始提交号验证恢复来源。移除托管安装会删除其托管目录，不能当作停用操作。只有在确认备份、来源和恢复路径齐全后，才考虑移除注册并用原 Git 来源及 `--ref` 指定旧提交重装。
+
+如果还需要恢复数据，先停用对应插件，保留当前目录的独立副本，再将同一 ID 的备份分别恢复到 `$PASEO_HOME/plugin-data/<id>` 和 `$PASEO_HOME/plugin-settings/<id>`。不要合并不同版本的目录或直接覆盖新增数据。确认目录归属和访问权限后再重新启用。
+
+## 复核
+
+```bash
+paseo plugin ls paseo-prompt-enhancer
+paseo plugin logs paseo-prompt-enhancer
+```
+
+若已回到旧版，请将上述 ID 换成 `paseo-bots`。确认运行状态、来源、机器人、项目开关和模型连接符合预期。插件重载后需要重新输入会话密钥。先用无隐私的合成草稿验证，真实模型请求可能产生费用。

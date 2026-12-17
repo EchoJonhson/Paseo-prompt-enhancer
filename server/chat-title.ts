@@ -1,3 +1,4 @@
+import { PLUGIN_ID } from "../shared/version";
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
@@ -137,7 +138,7 @@ export async function runTitleAgent(paseo: PaseoApi, daemon: Pick<DaemonControl,
     await daemon
       .deleteAgent(id)
       .catch(() => paseo.agents.ref(id).archive())
-      .catch((error: unknown) => console.error("paseo-bots: couldn't remove the Auto-rename agent", id, error));
+      .catch((error: unknown) => console.error(`${PLUGIN_ID}: couldn't remove the Auto-rename agent`, id, error));
   }
 }
 

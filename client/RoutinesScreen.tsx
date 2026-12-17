@@ -25,7 +25,7 @@ function RoutinesContent({ theme, host, openScreen, params }: PluginScreenProps 
   const t = useStrings(surfaceStrings);
   const { settings, commit } = useBotSettings();
   const inspect = useRpc(routineStatusRpc);
-  const status = useQuery({ queryKey: ["paseo-bots", "routines"], queryFn: () => inspect({}), refetchInterval: 15_000 });
+  const status = useQuery({ queryKey: ["paseo-prompt-enhancer", "routines"], queryFn: () => inspect({}), refetchInterval: 15_000 });
   const [selected, setSelected] = useState(params.botId ?? "");
   const [query, setQuery] = useState("");
   const searchInput = useRef<SettingsInputHandle>(null);

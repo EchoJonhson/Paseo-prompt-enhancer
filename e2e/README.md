@@ -1,6 +1,6 @@
 # End-to-end walkthrough
 
-Runs paseo-bots in a throwaway Paseo daemon (no model, no accounts) and drives
+Runs paseo-prompt-enhancer in a throwaway Paseo daemon (no model, no accounts) and drives
 Paseo's own web UI in headless Chromium, checking each feature as a user would.
 
 ```bash
@@ -12,7 +12,7 @@ npm test                                          # or: node run.mjs --keep
 
 - The daemon comes from `paseo-scripted-provider-testkit`: an isolated `PASEO_HOME`,
   the [scripted provider](https://www.npmjs.com/package/paseo-scripted-provider)
-  as the only agent provider, and this checkout installed as `paseo-bots`.
+  as the only agent provider, and this checkout installed as `paseo-prompt-enhancer`.
   Replies are scripted, so every run is the same; nothing reaches a model.
 - Screenshots of every step land in `e2e/out/`. A failing check prints the step,
   saves `out/failure.png`, and exits non-zero.
@@ -41,6 +41,6 @@ node promo-compose.mjs   # lay the cutouts into 3840×2160 frames and the icon
 `promo-shoot.mjs` takes scene names (`pins`, `list`, `brief`, `research`, `release`,
 `launch`, `team`, `proposal`, `routines`, `botsettings`, `library`, `apps`, `zh`, `avatars`) to redo
 only some cutouts. The `apps` scene needs a Composio key in the test home's
-`plugin-data/paseo-bots/composio.json`; it runs only when named and crops to the catalog so no account address shows. New chats need the scripted provider, so run `node promo-dress.mjs --undress`
+`plugin-data/paseo-prompt-enhancer/composio.json`; it runs only when named and crops to the catalog so no account address shows. New chats need the scripted provider, so run `node promo-dress.mjs --undress`
 before restaging the `proposal` chat, and dress again afterwards.
 Stop the daemon from `out-promo/env.json` when you are done.

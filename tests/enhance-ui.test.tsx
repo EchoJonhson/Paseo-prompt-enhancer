@@ -928,7 +928,7 @@ describe("Bots Composer adapter (clarification, IME, deep discussion -> preview,
       revision: `${seq}-att`,
       values: {
         items: {
-          "@paseo-bots:composer-drafts": {
+          "@paseo-prompt-enhancer:composer-drafts": {
             value: JSON.stringify({
               [draftKey]: {
                 text: "fix bug",

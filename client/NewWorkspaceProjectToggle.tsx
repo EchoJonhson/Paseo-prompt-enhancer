@@ -6,7 +6,7 @@ import { ENABLE_PROJECT_METADATA_KEY, useProjectState } from "./project-bots";
 
 /**
  * Opt-in New Workspace field: lets users enable Prompt Architect for the workspace's project
- * on the local host by attaching `"paseo-bots.enableProject": true` to workspace metadata.
+ * on the local host by attaching `ENABLE_PROJECT_METADATA_KEY: true` to workspace metadata.
  */
 export function NewWorkspaceProjectToggle({ host }: PluginNewWorkspaceItemProps) {
   const newWorkspace = useNewWorkspace();

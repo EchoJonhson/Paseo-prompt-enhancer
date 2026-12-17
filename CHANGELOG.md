@@ -1,6 +1,18 @@
 # Changelog
 
-Release Please writes this file from conventional commit messages (`feat:`, `fix:`, `perf:`, `docs:`).
+## 1.0.0
+
+First independent release of Prompt Enhancer (提示词优化), based on Ondrej Rehacek’s [Paseo Bots 0.6.0](https://github.com/oliexe/paseo-bots/tree/v0.6.0).
+
+- Refine drafts in Paseo and Bots with Quick, Smart and Deep modes. Review, edit, copy or undo a replacement before sending.
+- Enable Prompt Architect per project and keep a separate conversation for each workspace.
+- Follow the template, choose a local Claude Code or Codex CLI, or connect directly to a Responses, Chat Completions or Messages endpoint.
+- Use the independent plugin and package ID `paseo-prompt-enhancer`. Existing `paseo-bots` settings and data are not migrated.
+- Prepare managed Git installations from the shrinkwrap with production dependencies and lifecycle scripts disabled.
+
+## Upstream Bots history
+
+The entries below document the original Bots project. Their links refer to the upstream repository.
 
 ## [0.6.0](https://github.com/oliexe/paseo-bots/compare/v0.5.2...v0.6.0) (2026-12-15)
 

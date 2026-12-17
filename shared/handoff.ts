@@ -1,11 +1,12 @@
+import { PLUGIN_ID } from "./version";
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 import { BOT_LABEL } from "./bot";
 
-export const ASKED_BY_LABEL = "paseo-bots.asked-by";
-export const ASKED_IN_LABEL = "paseo-bots.asked-in";
-export const ASK_NOTIFY_LABEL = "paseo-bots.notify";
-export const HANDOFF_REQUEST_METADATA = "paseo-bots.handoff-request";
+export const ASKED_BY_LABEL = `${PLUGIN_ID}.asked-by`;
+export const ASKED_IN_LABEL = `${PLUGIN_ID}.asked-in`;
+export const ASK_NOTIFY_LABEL = `${PLUGIN_ID}.notify`;
+export const HANDOFF_REQUEST_METADATA = `${PLUGIN_ID}.handoff-request`;
 export const HandoffRequestSchema = z.object({
   requesterBotId: z.string().min(1).max(200),
   requesterAgentId: z.string().min(1).max(200),

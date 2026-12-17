@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { host, home } = JSON.parse(fs.readFileSync(path.join(here, "out-promo", "env.json"), "utf8"));
-const file = path.join(home, "plugin-settings", "paseo-bots", "bots.json");
+const file = path.join(home, "plugin-settings", "paseo-prompt-enhancer", "bots.json");
 const document = JSON.parse(fs.readFileSync(file, "utf8"));
 const values = document.values;
 const now = new Date().toISOString();
@@ -60,5 +60,5 @@ for (const bot of values.bots) {
 }
 
 fs.writeFileSync(file, JSON.stringify(document, null, 2));
-execFileSync("paseo", ["--host", host, "plugin", "reload", "paseo-bots"], { stdio: "inherit" });
+execFileSync("paseo", ["--host", host, "plugin", "reload", "paseo-prompt-enhancer"], { stdio: "inherit" });
 console.log("Dressed.");

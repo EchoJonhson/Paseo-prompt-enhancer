@@ -1,5 +1,6 @@
+import { PLUGIN_ID } from "./shared/version";
 import type { PluginHandlerContext, PluginServerContext } from "@getpaseo/plugin/server";
-import { ensureBotHome, ensureBotsHome, migrateRenamedPluginData } from "./server/bot-home";
+import { ensureBotHome, ensureBotsHome } from "./server/bot-home";
 import { turnEnded, turnStarted } from "./server/activity";
 import { CommandAllowlist } from "./server/commands";
 import { MemoryJournal } from "./server/journal";
@@ -9,7 +10,7 @@ import { registerEnhance } from "./server/enhance";
 import { systemPrompt } from "./server/prompt";
 import { RoutineScheduler } from "./server/scheduler";
 import { exportBot, exportTeam, importBot, importTeam } from "./server/share";
-import { deleteSkill, importSkills, migrateBotSkills, readSkill, writeSkill } from "./server/library";
+import { deleteSkill, importSkills, readSkill, writeSkill } from "./server/library";
 import { probeMcpServer } from "./server/mcp-probe";
 import { mcpSources } from "./server/mcp-sources";
 import { McpOAuth } from "./server/mcp-oauth";
@@ -77,15 +78,7 @@ import {
 } from "./shared/rpc";
 
 export default function contribute(server: PluginServerContext) {
-  try {
-    migrateRenamedPluginData();
-  } catch (error) {
-    console.error("paseo-bots: couldn't move the data of the old paseo-bot plugin", error);
-  }
-  // Moves the old folder if needed and writes the Bots project icon.
-  void ensureBotsHome()
-    .then(migrateBotSkills)
-    .catch((error: unknown) => console.error("paseo-bots: couldn't prepare the Bots folder", error));
+  void ensureBotsHome().catch((error: unknown) => console.error(`${PLUGIN_ID}: couldn't prepare the managed project`, error));
   const settings = server.registerSettings(botSettings);
   const host = new BotsHost(settings);
   const stopInteractions = registerInteractions(server, host);
@@ -112,7 +105,7 @@ export default function contribute(server: PluginServerContext) {
   const oauth = new McpOAuth(host, () => relay.start());
   const oauthProxy = new McpOAuthProxy(host, relay, oauth);
   registerMcpOAuthLifecycle(server, host, oauthProxy);
-  void relay.start().catch((error: unknown) => console.error("paseo-bots: couldn't start the relay", error));
+  void relay.start().catch((error: unknown) => console.error(`${PLUGIN_ID}: couldn't start the relay`, error));
   const scheduler = new RoutineScheduler(host, relay);
   const journal = new MemoryJournal();
   const commands = new CommandAllowlist();
@@ -229,7 +222,7 @@ export default function contribute(server: PluginServerContext) {
   server.handle(uploadRpc, saveUpload);
   server.addHook("agent.turn.before", async (event, context) => {
     host.attach(context.paseo);
-    await turnStarted(host, journal, event).catch((error: unknown) => console.error("paseo-bots: couldn't check memory before a turn", error));
+    await turnStarted(host, journal, event).catch((error: unknown) => console.error(`${PLUGIN_ID}: couldn't check memory before a turn`, error));
   });
   // A bot's saved commands (exact command, exact folder) are approved here instead of asking.
   server.addHook("agent.permission.before", async ({ agent, request }, context) => {
@@ -241,15 +234,15 @@ export default function contribute(server: PluginServerContext) {
     await context.paseo.agents
       .ref(agent.id)
       .respondToPermission({ requestId: request.id, response: { behavior: "allow" } })
-      .catch((error: unknown) => console.error("paseo-bots: couldn't approve an allowed command", error));
+      .catch((error: unknown) => console.error(`${PLUGIN_ID}: couldn't approve an allowed command`, error));
   });
   server.addHook("agent.turn.after", async (event, context) => {
     host.attach(context.paseo);
     const ended = await turnEnded(host, journal, scheduler, event).catch((error: unknown) => {
-      console.error("paseo-bots: couldn't record a turn", error);
+      console.error(`${PLUGIN_ID}: couldn't record a turn`, error);
       return null;
     });
-    await chats.turnEnded(event, ended).catch((error: unknown) => console.error("paseo-bots: couldn't notify about a reply", error));
+    await chats.turnEnded(event, ended).catch((error: unknown) => console.error(`${PLUGIN_ID}: couldn't notify about a reply`, error));
   });
 
   return async () => {

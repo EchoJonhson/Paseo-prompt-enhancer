@@ -149,7 +149,7 @@ const sidebarPositions = new Map<string, SidebarAnchor>();
 
 let sidebarPositionsLoaded = false;
 declare const sessionStorage: { getItem(key: string): string | null; setItem(key: string, value: string): void } | undefined;
-const SIDEBAR_POSITION_STORAGE = "paseo-bots:sidebar-positions:v1";
+const SIDEBAR_POSITION_STORAGE = "paseo-prompt-enhancer:sidebar-positions:v1";
 function loadSidebarPositions() {
   if (sidebarPositionsLoaded) return;
   sidebarPositionsLoaded = true;

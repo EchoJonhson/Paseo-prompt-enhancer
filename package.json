@@ -1,6 +1,6 @@
 {
-  "name": "@oliexe/paseo-bots",
-  "version": "0.6.0",
+  "name": "paseo-prompt-enhancer",
+  "version": "1.0.0",
   "files": [
     "paseo-plugin.json",
     "npm-shrinkwrap.json",
@@ -34,29 +34,33 @@
     "vitest": "^4.1.11",
     "zod": "^4.4.3"
   },
-  "description": "Personal bots with their own instructions, agent, memory, routines, skills, tools and connected apps.",
+  "description": "A Paseo plugin based on Bots that rewrites drafts or asks clarifying questions in the composer, then lets you review the prompt before sending.",
   "license": "MIT",
-  "homepage": "https://github.com/oliexe/paseo-bots#readme",
+  "homepage": "https://github.com/EchoJonhson/Paseo-prompt-enhancer#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/oliexe/paseo-bots.git"
+    "url": "git+https://github.com/EchoJonhson/Paseo-prompt-enhancer.git"
   },
   "bugs": {
-    "url": "https://github.com/oliexe/paseo-bots/issues"
+    "url": "https://github.com/EchoJonhson/Paseo-prompt-enhancer/issues"
   },
-  "author": "Ondrej Rehacek",
+  "author": "EchoJonhson",
   "keywords": [
     "paseo",
     "paseo-plugin",
+    "prompt-enhancer",
+    "prompt-engineering",
     "bots",
-    "agents",
-    "mcp",
-    "composio"
+    "claude",
+    "codex"
   ],
   "dependencies": {
     "@getpaseo/client": "0.21.2",
     "@modelcontextprotocol/sdk": "1.32.2",
     "paseo-plugin-genui": "0.3.3",
     "smol-toml": "1.9.1"
-  }
+  },
+  "contributors": [
+    "Ondrej Rehacek"
+  ]
 }

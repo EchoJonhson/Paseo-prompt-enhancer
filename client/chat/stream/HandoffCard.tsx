@@ -19,7 +19,7 @@ export function HandoffCard({ card, onOpenChat }: { colors: PluginTheme["colors"
   const bot = settings.status === "ready" ? settings.values.bots.find((entry) => entry.id === card.targetBotId) : null;
   const blockedTarget = isProjectBot(bot);
   const query = useQuery({
-    queryKey: ["paseo-bots", "handoff", card.requesterAgentId, card.targetAgentId],
+    queryKey: ["paseo-prompt-enhancer", "handoff", card.requesterAgentId, card.targetAgentId],
     queryFn: () => get({ requesterAgentId: card.requesterAgentId, targetAgentId: card.targetAgentId }),
     refetchInterval: (state) => {
       if (state.state.data?.status === null) return false;

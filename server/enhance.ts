@@ -171,6 +171,6 @@ export function registerEnhance(server: PluginServerContext, host: BotsHost) {
   });
   return () => {
     connections.stop();
-    for (const cancel of running.values()) cancel("Bots stopped.");
+    for (const cancel of running.values()) cancel("Prompt Enhancer stopped.");
   };
 }

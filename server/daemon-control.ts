@@ -54,8 +54,8 @@ export class DaemonControl {
   constructor(private readonly connect: (clientId: string) => Promise<DaemonClient> = connectLocalDaemon) {}
 
   private async daemon(): Promise<DaemonClient> {
-    if (this.stopped) throw new Error("The Bots plugin is stopping.");
-    this.client ??= this.connect("paseo-bots-control").catch((error: unknown) => {
+    if (this.stopped) throw new Error("Prompt Enhancer is stopping.");
+    this.client ??= this.connect(`${PLUGIN_ID}-control`).catch((error: unknown) => {
       this.client = null;
       throw error;
     });
@@ -65,7 +65,7 @@ export class DaemonControl {
   /** registerSettings exposes reads/subscriptions. Use the same revisioned write RPC as the app. */
   async writeBotSettings(serverId: string, revision: string, values: BotSettingsValues): Promise<"saved" | "conflict"> {
     const client = await this.daemon();
-    if ((await client.listHosts()).self.serverId !== serverId) throw new Error("The local Paseo host changed. Reload Bots.");
+    if ((await client.listHosts()).self.serverId !== serverId) throw new Error("The local Paseo host changed. Reload Prompt Enhancer.");
     const { write } = settingsRpc(botSettings.id);
     const input = write.input.parse({ revision, values: JSON.parse(JSON.stringify(botSettings.schema.parse(values))) });
     const result = write.output.parse(await client.invokePluginRpc(PLUGIN_ID, write.name, input));
